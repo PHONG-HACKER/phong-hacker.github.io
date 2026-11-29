@@ -7,6 +7,12 @@ permalink: /games/
 Welcome to my games collection! These are games I've created using AI to help me code and bring my ideas to life. I'm always working on improving my games, fixing bugs, and adding exciting new features! I usually release updates on Saturdays, so be sure to check back for new content and improvements!
 
 <div class="game-grid">
+  <a class="game-card" href="https://phong-hacker.github.io/BLOCKFALL/">
+    <span class="game-icon">🧱</span>
+    <span class="game-title">Blockfall</span>
+    <span class="game-desc">A 3D physics sandbox! Drop, place, throw and blast blocks in 11 shapes and 9 materials. Set wood on fire, melt ice, and click TNT to blow it all up.</span>
+    <span class="game-play">▶ Play</span>
+  </a>
   <a class="game-card" href="https://phong-hacker.github.io/GRAINFALL/">
     <span class="game-icon">⏳</span>
     <span class="game-title">Grainfall</span>

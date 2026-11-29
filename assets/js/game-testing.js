@@ -4,7 +4,6 @@
   //   "MYCODE123": { name: "My New Game", url: "https://phong-hacker.github.io/my-new-game/" },
   // Codes work with capital or small letters.
   var CODES = {
-    "3DTEST": { name: "Blockfall", url: "https://phong-hacker.github.io/BLOCKFALL/" },
   };
 
   var form = document.getElementById("tester-form");
