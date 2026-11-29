@@ -7,6 +7,12 @@ permalink: /games/
 Welcome to my games collection! These are games I've created using AI to help me code and bring my ideas to life. I'm always working on improving my games, fixing bugs, and adding exciting new features! I usually release updates on Saturdays, so be sure to check back for new content and improvements!
 
 <div class="game-grid">
+  <a class="game-card" href="https://phong-hacker.github.io/CAR-OBBY/">
+    <span class="game-icon">🏎️</span>
+    <span class="game-title">Car Obby</span>
+    <span class="game-desc">Drive a flying Roadster! Race bots on 4 blocky maps, beat the 8-stage sky obby, or play 2 players on one keyboard with split screen. Press F to fly!</span>
+    <span class="game-play">▶ Play</span>
+  </a>
   <a class="game-card" href="https://phong-hacker.github.io/BLOCKFALL/">
     <span class="game-icon">🧱</span>
     <span class="game-title">Blockfall</span>
