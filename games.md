@@ -13,6 +13,12 @@ Welcome to my games collection! These are games I've created using AI to help me
     <span class="game-desc">A falling-sand sandbox with 70 materials! Pour sand, water, lava, gems and more, set things on fire, freeze them solid, melt stone, and watch them all react.</span>
     <span class="game-play">▶ Play</span>
   </a>
+  <a class="game-card" href="https://phong-hacker.github.io/DIRT-PIT-TYCOON/">
+    <span class="game-icon">⛏️</span>
+    <span class="game-title">Dirt Pit Tycoon</span>
+    <span class="game-desc">A 3D tycoon where you throw pebbles into a pit for cash. Build droppers on conveyor belts, upgrade to rarer ores, and fill the pit to rebirth. It never ends!</span>
+    <span class="game-play">▶ Play</span>
+  </a>
   <a class="game-card" href="https://phong-hacker.github.io/SQUISHY-UNBOXING/">
     <span class="game-icon">🥟</span>
     <span class="game-title">Squishy Unboxing</span>

@@ -5,7 +5,6 @@
   // Codes work with capital or small letters.
   var CODES = {
     "3DTEST": { name: "Blockfall", url: "https://phong-hacker.github.io/BLOCKFALL/" },
-    "DIRTFUN": { name: "Dirt Pit Tycoon", url: "https://phong-hacker.github.io/DIRT-PIT-TYCOON/" },
   };
 
   var form = document.getElementById("tester-form");
