@@ -1,0 +1,1678 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Raft Survival</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
+<style>
+/* Layout: full-bleed 3D ocean; Roblox-style dark glass HUD — day counter top-center, survival bars bottom-left, hotbar bottom-center, floating "Press E" prompts over objects; menus are centered cards. */
+:root {
+  --ink: #ffffff;
+  --muted: #b9c3d8;
+  --panel: rgba(16, 20, 30, 0.72);
+  --edge: rgba(255, 255, 255, 0.16);
+  --go: #3cc94e;
+  --go-dark: #22882f;
+  --gold: #ffcf3a;
+  --red: #e8323c;
+  --font-display: "Lilita One", "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif;
+  --font-body: "Nunito", "Segoe UI", system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1830; color: var(--ink); font-family: var(--font-body); font-size: 14px; }
+[hidden] { display: none !important; }
+#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+#underwater { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .25s;
+  background: radial-gradient(ellipse at center, rgba(20,110,170,.18) 30%, rgba(4,30,60,.7) 100%); }
+#vignette { position: fixed; inset: 0; pointer-events: none; opacity: 0;
+  background: radial-gradient(ellipse at center, rgba(0,0,0,0) 45%, rgba(220,20,30,.75) 100%); }
+#fade { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: #000; transition: opacity .8s; display: grid; place-items: center;
+  font-family: var(--font-display); font-size: 34px; color: #cfd8ff; }
+
+#hud { position: fixed; inset: 0; pointer-events: none; user-select: none; -webkit-user-select: none; }
+#hud button, #hud .pp { pointer-events: auto; }
+.panel { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+
+#dayPanel { position: absolute; top: calc(10px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%);
+  padding: 7px 18px 9px; text-align: center; min-width: 230px; }
+#dayLabel { font-family: var(--font-display); font-size: 26px; letter-spacing: 1px; text-shadow: 0 2px 0 rgba(0,0,0,.45); line-height: 1.1; }
+#clock { font-weight: 800; font-size: 14px; color: var(--muted); }
+.track { height: 7px; background: rgba(255,255,255,.14); border-radius: 4px; margin: 6px 0 4px; overflow: hidden; }
+#dayProg { height: 100%; width: 0; background: linear-gradient(90deg, #ffcf3a, #ff8a3c); }
+#rescueLabel { font-size: 12px; font-weight: 800; color: #ffe9a8; }
+
+#bars { position: absolute; left: calc(12px + env(safe-area-inset-left, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  padding: 10px; display: flex; flex-direction: column; gap: 7px; width: 250px; }
+.stat { display: flex; align-items: center; gap: 8px; }
+.ico { width: 22px; text-align: center; font-size: 17px; }
+.bar { position: relative; flex: 1; height: 20px; background: rgba(0,0,0,.5); border-radius: 6px; overflow: hidden; border: 1px solid rgba(255,255,255,.12); }
+.fill { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: var(--c); transition: width .15s linear; }
+.bar .txt { position: relative; z-index: 1; display: flex; justify-content: space-between; padding: 0 8px; line-height: 18px; font-size: 12px; font-weight: 800; text-shadow: 0 1px 2px rgba(0,0,0,.9); }
+.stat.low .bar { animation: pulse .5s infinite alternate; }
+@keyframes pulse { from { box-shadow: 0 0 0 0 rgba(232,50,60,0); } to { box-shadow: 0 0 0 3px rgba(232,50,60,.8); } }
+
+#hotbarWrap { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 6px; align-items: flex-end; }
+.slot { width: 66px; height: 66px; border-radius: 8px; background: var(--panel); border: 2px solid var(--edge); color: #fff; position: relative;
+  cursor: pointer; font-family: var(--font-body); padding: 0; transition: transform .1s, border-color .1s; }
+.slot:hover { border-color: rgba(255,255,255,.45); }
+.slot.sel { border-color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,.3); transform: translateY(-5px); }
+.slot .num { position: absolute; top: 3px; left: 6px; font-size: 11px; font-weight: 800; color: var(--muted); }
+.slot .icon { font-size: 27px; display: block; margin-top: 7px; line-height: 1.1; }
+.slot .name { font-size: 10px; font-weight: 800; display: block; color: #e6ebf5; }
+.slot .cnt { position: absolute; top: 2px; right: 6px; font-size: 13px; font-weight: 800; color: var(--gold); }
+.slot.empty .icon { opacity: .3; }
+.slot.full { background: rgba(30, 90, 150, .8); }
+#logsBadge { height: 66px; min-width: 66px; padding: 0 10px; display: grid; place-items: center; text-align: center; border-radius: 8px; margin-right: 8px; }
+#logsBadge b { font-family: var(--font-display); font-size: 22px; display: block; line-height: 1; }
+#logsBadge span { font-size: 10px; font-weight: 800; color: var(--muted); }
+
+#sideBtns { position: absolute; top: calc(10px + env(safe-area-inset-top, 0px)); right: calc(12px + env(safe-area-inset-right, 0px)); display: flex; gap: 6px; }
+.iconBtn { width: 42px; height: 42px; border-radius: 10px; border: 1px solid var(--edge); background: var(--panel); color: #fff; font-size: 18px; cursor: pointer; }
+
+#toasts { position: absolute; top: calc(100px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; width: min(580px, 92vw); }
+.toast { background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; padding: 8px 14px; font-weight: 800; font-size: 15px; text-align: center;
+  animation: tin .25s ease-out; transition: opacity .4s, transform .4s; }
+.toast.warn { border-color: rgba(232,50,60,.8); background: rgba(80,12,18,.85); }
+.toast.good { border-color: rgba(60,201,78,.8); background: rgba(14,60,24,.85); }
+.toast.out { opacity: 0; transform: translateY(-8px); }
+@keyframes tin { from { opacity: 0; transform: translateY(8px) scale(.96); } to { opacity: 1; transform: none; } }
+
+#hint { position: absolute; bottom: calc(100px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); font-weight: 800; font-size: 15px;
+  text-shadow: 0 2px 3px rgba(0,0,0,.9); white-space: nowrap; text-align: center; }
+#hint.urgent { color: #ffde3a; font-family: var(--font-display); font-size: 26px; animation: throb .3s infinite alternate; }
+@keyframes throb { from { transform: translateX(-50%) scale(1); } to { transform: translateX(-50%) scale(1.08); } }
+#warn { position: absolute; top: 34%; left: 50%; transform: translateX(-50%); font-family: var(--font-display); font-size: 30px; color: #ff4a55;
+  text-shadow: 0 3px 0 #000, 0 0 18px rgba(255,0,0,.6); white-space: nowrap; animation: blink .5s infinite alternate; }
+@keyframes blink { from { opacity: 1; } to { opacity: .45; } }
+#bang { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); font-family: var(--font-display); font-size: 44px; color: #ffde3a; text-shadow: 0 3px 0 #000; }
+
+#prompt { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); display: flex; flex-direction: column; gap: 6px; }
+.pp { display: flex; align-items: center; gap: 9px; background: rgba(18,18,22,.78); border-radius: 10px; padding: 6px 14px 6px 6px; min-width: 180px; cursor: pointer; }
+.pp.off { opacity: .55; cursor: default; }
+.pkey { position: relative; width: 40px; height: 40px; display: grid; place-items: center; font-family: var(--font-display); font-size: 20px; background: rgba(255,255,255,.12); border-radius: 50%; flex: none; }
+.pkey svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.pkey circle { fill: none; stroke: #fff; stroke-width: 3; stroke-dasharray: 107; stroke-dashoffset: 107; }
+.pobj { font-size: 11px; color: var(--muted); font-weight: 800; }
+.pact { font-size: 15px; font-weight: 800; white-space: nowrap; }
+
+.screen { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; overflow-y: auto;
+  background: radial-gradient(ellipse at center, rgba(6,18,38,.35), rgba(4,10,24,.8)); }
+.card { background: rgba(14,22,38,.9); border: 1px solid var(--edge); border-radius: 16px; padding: 24px 28px; max-width: 600px; width: 100%; text-align: center;
+  box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+.card h1 { font-family: var(--font-display); font-weight: 400; font-size: 54px; margin: 0; line-height: 1; letter-spacing: 1px;
+  color: #ffde3a; text-shadow: 0 4px 0 #b85c00, 0 8px 18px rgba(0,0,0,.5); }
+.card h2 { font-family: var(--font-display); font-weight: 400; font-size: 40px; margin: 0 0 6px; }
+.sub { color: var(--muted); font-weight: 800; margin: 10px 0 16px; font-size: 15px; }
+.controls { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; text-align: left; background: rgba(255,255,255,.05); border-radius: 10px; padding: 12px 16px; margin-bottom: 18px; font-size: 13.5px; }
+.controls dt { font-weight: 800; color: #fff; white-space: nowrap; }
+.controls dd { margin: 0; color: var(--muted); font-weight: 600; }
+kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 5px; background: #2a3550; border: 1px solid #44527a; border-bottom-width: 3px; font-family: var(--font-body); font-size: 12px; font-weight: 800; color: #fff; text-align: center; }
+.btn { font-family: var(--font-display); font-size: 26px; padding: 11px 38px; border-radius: 12px; border: none; background: var(--go); box-shadow: 0 5px 0 var(--go-dark); color: #fff; cursor: pointer; letter-spacing: .5px; }
+.btn:hover { filter: brightness(1.08); }
+.btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--go-dark); }
+.btn.alt { background: #2f7bff; box-shadow: 0 5px 0 #1b4fb0; }
+.btnRow { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 14px 0 20px; }
+.stats div { background: rgba(255,255,255,.06); border-radius: 10px; padding: 10px; font-weight: 800; }
+.stats b { display: block; font-family: var(--font-display); font-size: 26px; font-weight: 400; color: var(--gold); }
+.note { color: #ffb15c; font-weight: 800; font-size: 13px; margin-top: 12px; }
+
+@media (max-width: 720px) {
+  .slot { width: 52px; height: 52px; } .slot .name { display: none; } .slot .icon { margin-top: 10px; font-size: 22px; }
+  #logsBadge { height: 52px; min-width: 52px; margin-right: 2px; }
+  #bars { width: 170px; bottom: 76px; } #hint { bottom: 140px; font-size: 13px; }
+  .card h1 { font-size: 40px; } .controls { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="underwater"></div>
+<div id="vignette"></div>
+<div id="fade"><span id="fadeText"></span></div>
+
+<div id="hud" hidden>
+  <div id="dayPanel" class="panel">
+    <div id="dayLabel">DAY 1 / 4</div>
+    <div id="clock">☀️ 6:00 AM</div>
+    <div class="track"><div id="dayProg"></div></div>
+    <div id="rescueLabel">🚁 Rescue in 96h</div>
+  </div>
+  <div id="sideBtns">
+    <button class="iconBtn" id="muteBtn" title="Sound (M)">🔊</button>
+    <button class="iconBtn" id="pauseBtn" title="Pause (Esc)">⏸</button>
+  </div>
+  <div id="bars" class="panel">
+    <div class="stat" id="stHealth"><span class="ico">❤️</span><div class="bar"><div class="fill" style="--c:#e8323c"></div><div class="txt"><span>Health</span><span class="v">100</span></div></div></div>
+    <div class="stat" id="stHunger"><span class="ico">🍖</span><div class="bar"><div class="fill" style="--c:#f0932b"></div><div class="txt"><span>Hunger</span><span class="v">100</span></div></div></div>
+    <div class="stat" id="stThirst"><span class="ico">💧</span><div class="bar"><div class="fill" style="--c:#2f8cff"></div><div class="txt"><span>Thirst</span><span class="v">100</span></div></div></div>
+    <div class="stat" id="stOxygen" hidden><span class="ico">🫧</span><div class="bar"><div class="fill" style="--c:#45dcff"></div><div class="txt"><span>Oxygen</span><span class="v">100</span></div></div></div>
+  </div>
+  <div id="warn" hidden></div>
+  <div id="toasts"></div>
+  <div id="bang" hidden>❗</div>
+  <div id="prompt"></div>
+  <div id="hint"></div>
+  <div id="hotbarWrap">
+    <div id="logsBadge" class="panel"><div><b id="logsCount">0</b><span>🪵 LOGS</span></div></div>
+  </div>
+</div>
+
+<div id="menu" class="screen">
+  <div class="card">
+    <h1>RAFT SURVIVAL</h1>
+    <p class="sub">You're shipwrecked! Stay alive on your raft for <b style="color:#fff">4 days</b> until the rescue helicopter arrives.</p>
+    <dl class="controls">
+      <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Walk / swim</dd>
+      <dt><kbd>Space</kbd></dt><dd>Jump · swim up · climb onto the raft</dd>
+      <dt><kbd>Shift</kbd> or <kbd>C</kbd></dt><dd>Dive underwater (watch your oxygen!)</dd>
+      <dt>Right-drag · <kbd>←</kbd><kbd>→</kbd> · scroll</dt><dd>Turn and zoom the camera</dd>
+      <dt><kbd>1</kbd>–<kbd>5</kbd></dt><dd>🎣 Rod · 🛶 Paddle · 🪣 Bucket · 🐟 Raw fish · 🍗 Cooked fish</dd>
+      <dt>Click</dt><dd>Use your tool: cast, paddle, scoop, drink, eat, bonk sharks</dd>
+      <dt><kbd>E</kbd> / <kbd>F</kbd></dt><dd>Grab logs, build the campfire, cook, sleep</dd>
+    </dl>
+    <p class="sub" style="font-size:13px;margin-top:0">🔥 Raw fish makes you sick, so cook it first · 🦈 A shark patrols the water · 🌙 Sea monsters hunt at night, so stay on the raft or sleep through it.</p>
+    <button class="btn" id="playBtn">▶ PLAY</button>
+    <p class="note" id="touchNote" hidden>This game needs a keyboard and mouse. Play on a computer.</p>
+  </div>
+</div>
+
+<div id="pause" class="screen" hidden>
+  <div class="card" style="max-width:380px">
+    <h2>Paused</h2>
+    <div class="btnRow" style="margin-top:14px">
+      <button class="btn" id="resumeBtn">Resume</button>
+      <button class="btn alt" id="restartBtn">Restart</button>
+    </div>
+  </div>
+</div>
+
+<div id="end" class="screen" hidden>
+  <div class="card" style="max-width:480px">
+    <h2 id="endTitle">RESCUED!</h2>
+    <p class="sub" id="endSub"></p>
+    <div class="stats" id="endStats"></div>
+    <button class="btn" id="againBtn">Play Again</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+if (typeof THREE === 'undefined') {
+  document.querySelector('#menu .card').innerHTML = '<h2>Oops</h2><p class="sub">The 3D engine failed to load. Check your connection and reload the page.</p>';
+  throw new Error('three.js missing');
+}
+const V3 = THREE.Vector3;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const rand = (a, b) => a + Math.random() * (b - a);
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+function lerpAngle(a, b, t) { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * t; }
+
+// ---------- constants ----------
+const HALF = 3.0;            // raft half-size (it is 6 x 6)
+const DECK = 0.45;           // deck height above the raft's origin
+const DAY_LEN = 240;         // seconds per full day + night
+const DAY_FRAC = 0.64;       // fraction of the cycle that is daylight
+const RESCUE_DAY = 5;        // helicopter arrives at sunrise on this day (after 4 nights)
+const GRAV = 24;
+const FIRE_POS = new V3(1.5, 0, 1.4);
+const BED_POS = new V3(-1.5, 0, -1.3);
+const SLOTS = [
+  { id: 'rod', icon: '🎣', name: 'Rod' },
+  { id: 'paddle', icon: '🛶', name: 'Paddle' },
+  { id: 'bucket', icon: '🪣', name: 'Bucket' },
+  { id: 'raw', icon: '🐟', name: 'Raw Fish' },
+  { id: 'cooked', icon: '🍗', name: 'Cooked' }
+];
+const DEATHS = {
+  shark: 'A shark got you.', monster: 'A sea monster dragged you into the deep.', tentacle: 'A giant tentacle pulled you under.',
+  drown: 'You ran out of air.', starve: 'You starved.', thirst: 'You died of thirst.', raw: 'Raw fish made you too sick.'
+};
+
+// ---------- renderer / scene ----------
+const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xb4e1f7, 60, 260);
+const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.1, 2000);
+
+const M = (color, o) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.85, metalness: 0, flatShading: true }, o || {}));
+const BOX = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+function mesh(geo, mat, parent, x, y, z) {
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x || 0, y || 0, z || 0);
+  m.castShadow = true; m.receiveShadow = true;
+  if (parent) parent.add(m);
+  return m;
+}
+
+// ---------- lights ----------
+const hemi = new THREE.HemisphereLight(0xcfe9ff, 0x1d5f8a, 0.6); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff1d6, 1);
+sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, near: 1, far: 120 });
+sun.shadow.bias = -0.0008;
+scene.add(sun, sun.target);
+const moon = new THREE.DirectionalLight(0x8fb0ff, 0); scene.add(moon, moon.target);
+
+// ---------- ocean ----------
+let wt = 0; // world time for waves/animation
+function waveH(x, z) {
+  return 0.32 * Math.sin(x * 0.16 + wt * 1.1) + 0.24 * Math.sin(z * 0.21 + wt * 0.85 + 1.3)
+       + 0.12 * Math.sin((x + z) * 0.37 + wt * 1.6) + 0.06 * Math.sin((x - z) * 0.7 + wt * 2.3);
+}
+const WSIZE = 340, WSEG = 100;
+const wgeo = new THREE.PlaneGeometry(WSIZE, WSIZE, WSEG, WSEG); wgeo.rotateX(-Math.PI / 2);
+const wbase = Float32Array.from(wgeo.attributes.position.array);
+const water = new THREE.Mesh(wgeo, new THREE.MeshPhongMaterial({ color: 0x1b78b4, specular: 0x9fd8ff, shininess: 70, flatShading: true, transparent: true, opacity: 0.86, side: THREE.DoubleSide }));
+water.receiveShadow = true; water.frustumCulled = false; scene.add(water);
+function updateWater(cx, cz) {
+  const step = WSIZE / WSEG, ox = Math.round(cx / step) * step, oz = Math.round(cz / step) * step;
+  water.position.set(ox, 0, oz);
+  const p = wgeo.attributes.position.array;
+  for (let i = 0; i < p.length; i += 3) p[i + 1] = waveH(wbase[i] + ox, wbase[i + 2] + oz);
+  wgeo.attributes.position.needsUpdate = true;
+}
+
+// ---------- sky ----------
+const skyU = { top: { value: new THREE.Color() }, bottom: { value: new THREE.Color() } };
+const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 24, 12), new THREE.ShaderMaterial({
+  uniforms: skyU, side: THREE.BackSide, depthWrite: false, fog: false,
+  vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'uniform vec3 top; uniform vec3 bottom; varying vec3 vP; void main(){ float h = normalize(vP).y; gl_FragColor = vec4(mix(bottom, top, smoothstep(-0.02, 0.45, h)), 1.0); }'
+}));
+sky.renderOrder = -1; scene.add(sky);
+const sunDisc = new THREE.Mesh(new THREE.SphereGeometry(28, 16, 10), new THREE.MeshBasicMaterial({ color: 0xfff3b0, fog: false }));
+const moonDisc = new THREE.Mesh(new THREE.SphereGeometry(20, 16, 10), new THREE.MeshBasicMaterial({ color: 0xe8eeff, fog: false }));
+scene.add(sunDisc, moonDisc);
+const stars = (() => {
+  const n = 700, pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, y = Math.random() * 0.95 + 0.03, r = Math.sqrt(1 - y * y);
+    pos[i * 3] = Math.cos(a) * r * 850; pos[i * 3 + 1] = y * 850; pos[i * 3 + 2] = Math.sin(a) * r * 850;
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const p = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false }));
+  scene.add(p); return p;
+})();
+const clouds = [];
+{
+  const cm = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x1a1a1a });
+  for (let i = 0; i < 16; i++) {
+    const g = new THREE.Group();
+    const n = 3 + Math.floor(Math.random() * 4);
+    for (let j = 0; j < n; j++) mesh(BOX(rand(7, 14), rand(2, 4), rand(5, 10)), cm, g, rand(-7, 7), rand(-1, 1), rand(-5, 5)).castShadow = false;
+    g.position.set(rand(-260, 260), rand(55, 85), rand(-260, 260));
+    scene.add(g); clouds.push(g);
+  }
+}
+
+// ---------- raft ----------
+const raft = { pos: new V3(), vel: new V3(), y: 0, g: new THREE.Group() };
+scene.add(raft.g);
+const fireVis = {};
+let flagMesh;
+{
+  const g = raft.g;
+  const logMats = [M(0x8a5a32), M(0x9b6a3c), M(0x7a4e2b)];
+  const logGeo = new THREE.CylinderGeometry(0.43, 0.43, 6.3, 8); logGeo.rotateZ(Math.PI / 2);
+  for (let i = 0; i < 7; i++) mesh(logGeo, logMats[i % 3], g, 0, 0, -2.58 + i * 0.86);
+  const beam = M(0x6b4423), rope = M(0xd9c08a);
+  for (const x of [-2.5, 2.5]) {
+    mesh(BOX(0.45, 0.16, 6.2), beam, g, x, 0.44, 0);
+    for (const z of [-2.58, 0, 2.58]) mesh(BOX(0.52, 0.2, 0.22), rope, g, x, 0.48, z);
+  }
+  // fire pit
+  const pit = new THREE.Group(); pit.position.set(FIRE_POS.x, 0, FIRE_POS.z); g.add(pit);
+  mesh(BOX(1.5, 0.08, 1.5), M(0x5d5d63), pit, 0, 0.47, 0);
+  const stone = M(0x8d8f96);
+  for (let i = 0; i < 9; i++) {
+    const a = i / 9 * Math.PI * 2;
+    const s = mesh(BOX(0.3, 0.22, 0.26), stone, pit, Math.cos(a) * 0.6, 0.6, Math.sin(a) * 0.6); s.rotation.y = -a;
+  }
+  const tee = new THREE.Group(); pit.add(tee);
+  const tw = M(0x6e4524);
+  for (let i = 0; i < 4; i++) {
+    const a = i / 4 * Math.PI * 2 + 0.4;
+    const s = new THREE.Group(); s.position.set(0, 0.52, 0); s.rotation.y = a; tee.add(s);
+    const st = mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.9, 6), tw, s, 0, 0.3, 0.22); st.rotation.x = -0.55;
+  }
+  const flames = new THREE.Group(); flames.position.y = 0.55; pit.add(flames);
+  const fm1 = new THREE.MeshBasicMaterial({ color: 0xff6a1a, transparent: true, opacity: 0.9 });
+  const fm2 = new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: 0.95 });
+  const f1 = mesh(new THREE.ConeGeometry(0.38, 1.1, 6), fm1, flames, 0, 0.5, 0); f1.castShadow = false;
+  const f2 = mesh(new THREE.ConeGeometry(0.22, 0.7, 6), fm2, flames, 0.05, 0.38, 0.05); f2.castShadow = false;
+  const f3 = mesh(new THREE.ConeGeometry(0.16, 0.6, 5), fm1, flames, -0.18, 0.32, -0.1); f3.castShadow = false;
+  const fl = new THREE.PointLight(0xff8a3c, 0, 18, 2); fl.position.y = 1.2; pit.add(fl);
+  Object.assign(fireVis, { tee, flames, f1, f2, f3, light: fl });
+  // bed
+  const bed = new THREE.Group(); bed.position.set(BED_POS.x, 0, BED_POS.z); g.add(bed);
+  mesh(BOX(1.3, 0.12, 2.2), M(0x3f7fbf), bed, 0, 0.52, 0);
+  mesh(BOX(1.32, 0.13, 0.3), M(0xf2f2f2), bed, 0, 0.53, 0.3);
+  mesh(BOX(0.95, 0.18, 0.45), M(0xf4efe2), bed, 0, 0.62, -0.78);
+  // mast + SOS flag
+  mesh(new THREE.CylinderGeometry(0.08, 0.1, 4.4, 6), M(0x6b4423), g, -2.4, 2.6, 2.4);
+  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 80;
+  const cx = cv.getContext('2d');
+  cx.fillStyle = '#f4f1e8'; cx.fillRect(0, 0, 128, 80); cx.fillStyle = '#d7262f'; cx.font = 'bold 46px Arial'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText('SOS', 64, 42);
+  const flagPivot = new THREE.Group(); flagPivot.position.set(-2.4, 4.3, 2.4); g.add(flagPivot);
+  flagMesh = mesh(new THREE.PlaneGeometry(1.5, 0.94), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(cv), side: THREE.DoubleSide, roughness: 1 }), flagPivot, 0.78, 0, 0);
+  flagMesh.userData.pivot = flagPivot;
+  // crate
+  const crate = mesh(BOX(0.8, 0.7, 0.8), M(0xa0743f), g, 2.3, 0.8, -2.3); crate.rotation.y = 0.3;
+  mesh(BOX(0.84, 0.1, 0.84), M(0x6b4423), crate, 0, 0.2, 0);
+}
+const deckY = () => raft.y + DECK;
+const rl = (p) => ({ x: p.x - raft.pos.x, z: p.z - raft.pos.z });
+const inFoot = (l, m) => Math.abs(l.x) < HALF + m && Math.abs(l.z) < HALF + m;
+function pushOutRaft(p, m) {
+  const lx = p.x - raft.pos.x, lz = p.z - raft.pos.z, H = HALF + m;
+  if (Math.abs(lx) < H && Math.abs(lz) < H) {
+    if (Math.abs(lx) > Math.abs(lz)) p.x = raft.pos.x + (lx >= 0 ? H : -H);
+    else p.z = raft.pos.z + (lz >= 0 ? H : -H);
+  }
+}
+const raftWorld = (lp) => new V3(raft.pos.x + lp.x, deckY(), raft.pos.z + lp.z);
+
+// ---------- avatar ----------
+const avatar = (() => {
+  const root = new THREE.Group(); scene.add(root);
+  const body = new THREE.Group(); body.position.y = 1.3; root.add(body);
+  const skin = M(0xf5cd30), shirt = M(0xd94a3d), pants = M(0x2a5db0), dark = new THREE.MeshBasicMaterial({ color: 0x1a1a1a });
+  mesh(BOX(0.9, 0.9, 0.45), shirt, body, 0, 0.05, 0);
+  const head = mesh(BOX(0.56, 0.56, 0.56), skin, body, 0, 0.8, 0);
+  mesh(BOX(0.08, 0.13, 0.02), dark, head, -0.12, 0.05, 0.285);
+  mesh(BOX(0.08, 0.13, 0.02), dark, head, 0.12, 0.05, 0.285);
+  mesh(BOX(0.22, 0.04, 0.02), dark, head, 0, -0.13, 0.285);
+  mesh(BOX(0.04, 0.06, 0.02), dark, head, -0.11, -0.1, 0.285);
+  mesh(BOX(0.04, 0.06, 0.02), dark, head, 0.11, -0.1, 0.285);
+  mesh(BOX(0.6, 0.14, 0.6), M(0x5a3a22), head, 0, 0.3, 0);
+  mesh(BOX(0.6, 0.3, 0.1), M(0x5a3a22), head, 0, 0.15, -0.26);
+  const limb = (x, y, mat, w) => { const p = new THREE.Group(); p.position.set(x, y, 0); body.add(p); mesh(BOX(w, 0.9, w), mat, p, 0, -0.45, 0); return p; };
+  const armL = limb(-0.67, 0.45, skin, 0.42), armR = limb(0.67, 0.45, skin, 0.42);
+  mesh(BOX(0.44, 0.3, 0.44), shirt, armL, 0, -0.15, 0);
+  mesh(BOX(0.44, 0.3, 0.44), shirt, armR, 0, -0.15, 0);
+  const legL = limb(-0.23, -0.4, pants, 0.44), legR = limb(0.23, -0.4, pants, 0.44);
+  const hand = new THREE.Group(); hand.position.set(0, -0.85, 0); armR.add(hand);
+  return { root, body, head, armL, armR, legL, legR, hand };
+})();
+
+// tools held in the right hand
+const tools = {};
+{
+  const hand = avatar.hand, wood = M(0x8b5a2b);
+  // fishing rod: built along +y, tilted to point forward and up
+  const rod = new THREE.Group(); rod.rotation.x = Math.PI / 2 + 0.15;
+  mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.55, 6), M(0x2b2b2b), rod, 0, 0.1, 0);
+  mesh(new THREE.CylinderGeometry(0.025, 0.045, 2.6, 6), wood, rod, 0, 1.6, 0);
+  const reel = mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.08, 10), M(0xbbbbbb, { metalness: 0.5 }), rod, 0.09, 0.3, 0); reel.rotation.z = Math.PI / 2;
+  const tip = new THREE.Object3D(); tip.position.y = 2.9; rod.add(tip);
+  hand.add(rod); tools.rod = rod; tools.rodTip = tip;
+  // paddle
+  const pad = new THREE.Group(); pad.rotation.x = 0.35;
+  mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.3, 6), wood, pad, 0, -0.3, 0);
+  mesh(BOX(0.4, 0.75, 0.07), M(0xc98a4b), pad, 0, -1.75, 0);
+  mesh(BOX(0.22, 0.08, 0.08), M(0x6b4423), pad, 0, 0.86, 0);
+  hand.add(pad); tools.paddle = pad;
+  // bucket
+  const bk = new THREE.Group(); bk.position.y = -0.1;
+  const bm = M(0x8d99a6, { metalness: 0.4, side: THREE.DoubleSide });
+  mesh(new THREE.CylinderGeometry(0.3, 0.23, 0.5, 12, 1, true), bm, bk, 0, -0.45, 0);
+  mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.03, 12), bm, bk, 0, -0.69, 0);
+  mesh(new THREE.TorusGeometry(0.3, 0.025, 4, 12, Math.PI), bm, bk, 0, -0.2, 0);
+  const wat = mesh(new THREE.CircleGeometry(0.28, 12), new THREE.MeshStandardMaterial({ color: 0x3aa0e0, roughness: 0.2 }), bk, 0, -0.27, 0);
+  wat.rotation.x = -Math.PI / 2;
+  hand.add(bk); tools.bucket = bk; tools.bucketWater = wat;
+  // fish
+  const fish = (color) => {
+    const g = new THREE.Group(); g.position.set(0, -0.12, 0.2);
+    const b = mesh(new THREE.SphereGeometry(0.2, 8, 6), M(color), g); b.scale.set(0.6, 1, 2.1);
+    const t = mesh(new THREE.ConeGeometry(0.2, 0.3, 4), M(color), g, 0, 0, -0.55); t.rotation.x = -Math.PI / 2;
+    hand.add(g); return g;
+  };
+  tools.raw = fish(0x8fb6cc); tools.cooked = fish(0x9a5a22);
+}
+
+// ---------- fishing bobber + line ----------
+const fishing = { state: 'idle', t: 0, wait: 0, win: 0, from: new V3(), to: new V3(), bobPos: new V3() };
+{
+  const b = new THREE.Group();
+  mesh(new THREE.SphereGeometry(0.16, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), M(0xffffff), b);
+  const lo = mesh(new THREE.SphereGeometry(0.16, 10, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), M(0xe8323c), b);
+  b.visible = false; scene.add(b); fishing.bob = b;
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(16 * 3), 3));
+  fishing.line = new THREE.Line(lg, new THREE.LineBasicMaterial({ color: 0xf0f0f0 }));
+  fishing.line.frustumCulled = false; fishing.line.visible = false; scene.add(fishing.line);
+}
+
+// ---------- shark ----------
+const shark = (() => {
+  const g = new THREE.Group(); g.rotation.order = 'YXZ'; scene.add(g);
+  const grey = M(0x6f7f8c), white = M(0xe8ecef), dark = new THREE.MeshBasicMaterial({ color: 0x111111 });
+  const b = mesh(new THREE.SphereGeometry(1, 12, 8), grey, g); b.scale.set(0.75, 0.65, 2.5);
+  const belly = mesh(new THREE.SphereGeometry(1, 12, 8), white, g, 0, -0.2, 0.1); belly.scale.set(0.66, 0.5, 2.3);
+  const fin = mesh(new THREE.ConeGeometry(0.55, 1.4, 4), grey, g, 0, 1.0, -0.2); fin.scale.set(0.25, 1, 1); fin.rotation.x = -0.4;
+  for (const s of [-1, 1]) { const f = mesh(BOX(1.1, 0.06, 0.5), grey, g, s * 0.8, -0.3, 0.6); f.rotation.z = s * -0.4; f.rotation.y = s * 0.4; }
+  const tail = new THREE.Group(); tail.position.z = -2.3; g.add(tail);
+  const t1 = mesh(BOX(0.08, 1.3, 0.55), grey, tail, 0, 0.45, -0.25); t1.rotation.x = 0.6;
+  const t2 = mesh(BOX(0.08, 0.8, 0.45), grey, tail, 0, -0.3, -0.15); t2.rotation.x = -0.6;
+  for (const s of [-1, 1]) mesh(new THREE.SphereGeometry(0.09, 6, 4), dark, g, s * 0.42, 0.15, 1.85);
+  mesh(BOX(0.6, 0.08, 0.35), M(0x7a1f26), g, 0, -0.3, 2.0);
+  for (let i = 0; i < 5; i++) { const t = mesh(new THREE.ConeGeometry(0.05, 0.14, 3), white, g, -0.24 + i * 0.12, -0.22, 2.12); t.rotation.x = Math.PI; }
+  return { g, tail, pos: new V3(15, -0.6, 0), vel: new V3(), yaw: 0, ang: 0, state: 'circle', cool: 0, fleeT: 0 };
+})();
+
+// ---------- sea monster (night) ----------
+const monster = (() => {
+  const g = new THREE.Group(); g.rotation.order = 'YXZ'; g.scale.setScalar(1.5); scene.add(g);
+  const skin = M(0x1d3b33), belly = M(0x3e6b4a), horn = M(0xd8d0b0), eyeM = new THREE.MeshBasicMaterial({ color: 0xfff04a });
+  mesh(BOX(2.2, 1.5, 3.0), skin, g, 0, 0.2, 0);
+  mesh(BOX(1.8, 0.9, 1.6), skin, g, 0, 0.05, 2.0);
+  const jaw = new THREE.Group(); jaw.position.set(0, -0.5, -0.6); g.add(jaw);
+  mesh(BOX(1.9, 0.45, 3.4), belly, jaw, 0, -0.1, 1.6);
+  for (let i = 0; i < 6; i++) for (const s of [-1, 1]) { const t = mesh(new THREE.ConeGeometry(0.1, 0.38, 4), horn, g, s * 0.75, -0.55, 1.4 + i * 0.25); t.rotation.x = Math.PI; }
+  for (const s of [-1, 1]) {
+    mesh(new THREE.SphereGeometry(0.27, 8, 6), eyeM, g, s * 0.95, 0.65, 1.0);
+    mesh(BOX(0.06, 0.32, 0.05), new THREE.MeshBasicMaterial({ color: 0x000000 }), g, s * 0.95, 0.65, 1.26);
+    const h = mesh(new THREE.ConeGeometry(0.2, 1.0, 5), horn, g, s * 0.7, 1.2, -0.7); h.rotation.x = -0.6;
+  }
+  const glow = new THREE.PointLight(0xffe14a, 0, 14, 2); glow.position.set(0, 0.8, 1.6); g.add(glow);
+  const segs = [];
+  for (let i = 0; i < 8; i++) {
+    const r = 1.2 - i * 0.09;
+    const s = new THREE.Group(); s.scale.setScalar(1.5); scene.add(s);
+    mesh(new THREE.SphereGeometry(r, 9, 7), skin, s);
+    const sp = mesh(new THREE.ConeGeometry(r * 0.35, r * 0.9, 4), M(0x3f6b4f), s, 0, r * 0.95, 0); sp.rotation.x = -0.3;
+    segs.push(s);
+  }
+  return { g, jaw, glow, segs, pos: new V3(0, -50, 0), vel: new V3(), yaw: 0, ang: 0, cool: 0, state: 'hidden' };
+})();
+
+// ---------- tentacles (night) ----------
+const tentacles = [];
+for (let k = 0; k < 3; k++) {
+  const root = new THREE.Group(); scene.add(root);
+  const segs = []; let parent = root;
+  const mat = M(0x7a2f66), suck = M(0xe8b4d0);
+  for (let i = 0; i < 10; i++) {
+    const g = new THREE.Group(); g.position.y = i === 0 ? 0 : 0.8; parent.add(g);
+    const r0 = 0.5 * (1 - i / 11) + 0.06, r1 = 0.5 * (1 - (i + 1) / 11) + 0.06;
+    mesh(new THREE.CylinderGeometry(r1, r0, 0.85, 7), mat, g, 0, 0.4, 0);
+    if (i % 2 === 0) mesh(new THREE.SphereGeometry(r0 * 0.4, 6, 4), suck, g, 0, 0.4, r0 * 0.85);
+    segs.push(g); parent = g;
+  }
+  root.visible = false;
+  tentacles.push({ root, segs, state: 'idle', t: 0, ph: rand(0, 6), hitCd: 0 });
+}
+
+// ---------- helicopter ----------
+const heli = (() => {
+  const g = new THREE.Group(); g.visible = false; scene.add(g);
+  const red = M(0xe23b3b), white = M(0xf3f3f3), dark = M(0x2a2d33), glass = M(0x9fd6ff, { roughness: 0.2, metalness: 0.3 });
+  mesh(BOX(2.4, 1.9, 4), red, g);
+  mesh(BOX(2.45, 0.3, 4.05), white, g, 0, -0.2, 0);
+  mesh(BOX(2.2, 1.4, 1.6), glass, g, 0, 0.15, 2.4);
+  mesh(BOX(0.5, 0.5, 5), red, g, 0, 0.35, -4.4);
+  mesh(BOX(0.12, 1.4, 0.9), white, g, 0, 0.9, -6.8);
+  const tr = new THREE.Group(); tr.position.set(0.25, 0.9, -6.8); g.add(tr);
+  mesh(BOX(0.05, 1.6, 0.18), dark, tr);
+  mesh(new THREE.CylinderGeometry(0.15, 0.2, 0.5, 8), dark, g, 0, 1.15, 0);
+  const rotor = new THREE.Group(); rotor.position.y = 1.4; g.add(rotor);
+  mesh(BOX(10, 0.06, 0.35), dark, rotor);
+  mesh(BOX(0.35, 0.06, 10), dark, rotor);
+  for (const s of [-1, 1]) {
+    mesh(BOX(0.14, 0.14, 4.2), dark, g, s * 1.15, -1.5, 0.2);
+    mesh(BOX(0.1, 0.6, 0.1), dark, g, s * 1.1, -1.15, 1.2);
+    mesh(BOX(0.1, 0.6, 0.1), dark, g, s * 1.1, -1.15, -0.8);
+  }
+  // rope ladder hangs from the belly
+  const ladder = new THREE.Group(); ladder.position.y = -1.0; g.add(ladder);
+  const ropeM = M(0xd9c08a), rungM = M(0x8b5a2b);
+  const ropes = [-0.35, 0.35].map((x) => mesh(BOX(0.06, 1, 0.06), ropeM, ladder, x, -0.5, 0));
+  const rungs = [];
+  for (let i = 0; i < 40; i++) rungs.push(mesh(BOX(0.76, 0.06, 0.1), rungM, ladder, 0, -0.5 - i * 0.5, 0));
+  return { g, rotor, tr, ladder, ropes, rungs, len: 0, pos: g.position };
+})();
+function setLadder(len) {
+  heli.len = len;
+  heli.ropes.forEach((r) => { r.scale.y = Math.max(0.01, len); r.position.y = -len / 2; });
+  heli.rungs.forEach((r, i) => { r.visible = 0.5 + i * 0.5 < len; });
+}
+
+// ---------- floating logs + barrels ----------
+const floaters = [];
+const logGeoS = new THREE.CylinderGeometry(0.3, 0.3, 2.2, 7); logGeoS.rotateZ(Math.PI / 2);
+const logMatS = M(0x8a5a32), barrelMat = M(0x9b6236), bandMat = M(0x3a3a40, { metalness: 0.4 });
+function makeFloater(kind) {
+  const g = new THREE.Group();
+  if (kind === 'log') {
+    mesh(logGeoS, logMatS, g);
+    for (const s of [-1, 1]) { const c = mesh(new THREE.CircleGeometry(0.29, 7), M(0xd2a56c), g, s * 1.101, 0, 0); c.rotation.y = s * Math.PI / 2; }
+  } else {
+    mesh(new THREE.CylinderGeometry(0.45, 0.45, 1.0, 10), barrelMat, g);
+    for (const y of [-0.3, 0.3]) mesh(new THREE.CylinderGeometry(0.47, 0.47, 0.08, 10), bandMat, g, 0, y, 0);
+    g.rotation.z = Math.PI / 2;
+  }
+  const holder = new THREE.Group(); holder.add(g); scene.add(holder);
+  const f = { kind, g: holder, pos: new V3(), vel: new V3(), spin: rand(-0.3, 0.3), yaw: rand(0, 6) };
+  respawnFloater(f, true);
+  floaters.push(f);
+  return f;
+}
+function respawnFloater(f, near) {
+  const a = rand(0, Math.PI * 2), r = near ? rand(8, 30) : rand(16, 55);
+  f.pos.set(raft.pos.x + Math.cos(a) * r, 0, raft.pos.z + Math.sin(a) * r);
+  f.vel.set(rand(-0.3, 0.3), 0, rand(-0.3, 0.3));
+}
+for (let i = 0; i < 10; i++) makeFloater('log');
+for (let i = 0; i < 2; i++) makeFloater('barrel');
+
+// ---------- particles ----------
+const parts = [];
+const partGeo = BOX(0.14, 0.14, 0.14), bubbleGeo = new THREE.SphereGeometry(0.07, 6, 4);
+const partMats = {};
+const pmat = (c) => partMats[c] || (partMats[c] = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85 }));
+function burst(pos, n, color, speed, up, life) {
+  for (let i = 0; i < n; i++) {
+    if (parts.length > 220) break;
+    const m = new THREE.Mesh(partGeo, pmat(color || 0xffffff)); m.position.copy(pos); scene.add(m);
+    const a = rand(0, Math.PI * 2), s = rand(0.3, 1) * (speed || 3);
+    parts.push({ m, v: new V3(Math.cos(a) * s, rand(0.5, 1) * (up || 4), Math.sin(a) * s), life: life || 0.8, max: life || 0.8, g: 12 });
+  }
+}
+function bubble(pos) {
+  if (parts.length > 220) return;
+  const m = new THREE.Mesh(bubbleGeo, pmat(0xcff3ff)); m.position.copy(pos); m.position.x += rand(-0.2, 0.2); scene.add(m);
+  parts.push({ m, v: new V3(rand(-0.2, 0.2), rand(1.4, 2.2), rand(-0.2, 0.2)), life: 4, max: 4, g: 0, bubble: true });
+}
+function updateParticles(dt) {
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i];
+    p.life -= dt; p.v.y -= p.g * dt; p.m.position.addScaledVector(p.v, dt);
+    if (!p.bubble) p.m.scale.setScalar(Math.max(0.05, p.life / p.max));
+    if (p.life <= 0 || (p.bubble && p.m.position.y > waveH(p.m.position.x, p.m.position.z))) { scene.remove(p.m); parts.splice(i, 1); }
+  }
+}
+
+// ---------- sound (synthesized) ----------
+const SND = { ctx: null, master: null, lp: null, nb: null, muted: false, heliVol: null };
+try { SND.muted = localStorage.getItem('raft-survival-muted') === '1'; } catch (e) { /* storage blocked */ }
+function initAudio() {
+  if (SND.ctx) { if (SND.ctx.state === 'suspended') SND.ctx.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  try {
+    const c = new AC(); SND.ctx = c;
+    SND.master = c.createGain(); SND.master.gain.value = SND.muted ? 0 : 0.55;
+    SND.lp = c.createBiquadFilter(); SND.lp.type = 'lowpass'; SND.lp.frequency.value = 20000;
+    SND.master.connect(SND.lp); SND.lp.connect(c.destination);
+    const len = c.sampleRate * 2, b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    SND.nb = b;
+    // ocean ambience
+    const o = c.createBufferSource(); o.buffer = b; o.loop = true;
+    const of = c.createBiquadFilter(); of.type = 'lowpass'; of.frequency.value = 420;
+    const og = c.createGain(); og.gain.value = 0.09;
+    const lfo = c.createOscillator(); lfo.frequency.value = 0.13; const lg = c.createGain(); lg.gain.value = 0.05;
+    lfo.connect(lg); lg.connect(og.gain); o.connect(of); of.connect(og); og.connect(SND.master); o.start(); lfo.start();
+    // helicopter chop
+    const h = c.createBufferSource(); h.buffer = b; h.loop = true;
+    const hf = c.createBiquadFilter(); hf.type = 'lowpass'; hf.frequency.value = 220;
+    const chop = c.createGain(); chop.gain.value = 0.5;
+    const hl = c.createOscillator(); hl.type = 'square'; hl.frequency.value = 11; const hlg = c.createGain(); hlg.gain.value = 0.5;
+    hl.connect(hlg); hlg.connect(chop.gain);
+    SND.heliVol = c.createGain(); SND.heliVol.gain.value = 0;
+    h.connect(hf); hf.connect(chop); chop.connect(SND.heliVol); SND.heliVol.connect(SND.master); h.start(); hl.start();
+  } catch (e) { SND.ctx = null; }
+}
+function nz(dur, f, type, g, q, delay) {
+  const c = SND.ctx; if (!c) return;
+  const t = c.currentTime + (delay || 0);
+  const s = c.createBufferSource(); s.buffer = SND.nb; s.loop = true;
+  const fl = c.createBiquadFilter(); fl.type = type || 'lowpass'; fl.frequency.value = f; fl.Q.value = q || 1;
+  const gn = c.createGain(); gn.gain.setValueAtTime(0.0001, t); gn.gain.exponentialRampToValueAtTime(g || 0.3, t + 0.01); gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(fl); fl.connect(gn); gn.connect(SND.master); s.start(t, Math.random()); s.stop(t + dur + 0.05);
+}
+function tn(f, dur, type, g, f2, delay) {
+  const c = SND.ctx; if (!c) return;
+  const t = c.currentTime + (delay || 0);
+  const o = c.createOscillator(); o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
+  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  const gn = c.createGain(); gn.gain.setValueAtTime(0.0001, t); gn.gain.exponentialRampToValueAtTime(g || 0.2, t + 0.01); gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(gn); gn.connect(SND.master); o.start(t); o.stop(t + dur + 0.05);
+}
+const sfx = {
+  splash() { nz(0.6, 900, 'lowpass', 0.4); },
+  dip() { nz(0.25, 1400, 'lowpass', 0.18); },
+  bonk() { tn(220, 0.15, 'square', 0.22, 90); nz(0.08, 2000, 'bandpass', 0.25, 2); },
+  pick() { tn(520, 0.08, 'triangle', 0.18); tn(780, 0.12, 'triangle', 0.18, null, 0.07); },
+  catch() { [523, 659, 784, 1046].forEach((f, i) => tn(f, 0.16, 'triangle', 0.18, null, i * 0.08)); },
+  bite() { tn(880, 0.06, 'square', 0.12); tn(880, 0.06, 'square', 0.12, null, 0.1); },
+  eat() { for (let i = 0; i < 3; i++) nz(0.07, 2500, 'bandpass', 0.3, 3, i * 0.12); },
+  drink() { for (let i = 0; i < 4; i++) tn(380 + i * 90, 0.09, 'sine', 0.2, 600 + i * 90, i * 0.11); },
+  hurt() { tn(320, 0.3, 'sawtooth', 0.2, 110); },
+  chomp() { nz(0.15, 600, 'lowpass', 0.5); tn(140, 0.2, 'square', 0.2, 60); },
+  fire() { nz(1.0, 500, 'bandpass', 0.35, 0.7); },
+  sizzle() { nz(0.9, 4000, 'highpass', 0.12); },
+  roar() { tn(90, 1.4, 'sawtooth', 0.28, 40); nz(1.3, 300, 'lowpass', 0.35); },
+  whoosh() { nz(1.2, 200, 'lowpass', 0.3); },
+  night() { tn(110, 2.5, 'sine', 0.16, 55); tn(165, 2.5, 'sine', 0.08, 82); },
+  day() { [392, 523, 659, 784].forEach((f, i) => tn(f, 0.45, 'sine', 0.14, null, i * 0.15)); },
+  cast() { nz(0.3, 3000, 'highpass', 0.08); },
+  reel() { for (let i = 0; i < 6; i++) tn(900 + i * 60, 0.03, 'square', 0.05, null, i * 0.05); },
+  crackle() { nz(0.03, 3000, 'highpass', 0.05); },
+  win() { [523, 659, 784, 1046, 784, 1046, 1318].forEach((f, i) => tn(f, 0.22, 'triangle', 0.2, null, i * 0.13)); },
+  die() { tn(392, 0.4, 'triangle', 0.2); tn(330, 0.4, 'triangle', 0.2, null, 0.35); tn(262, 0.9, 'triangle', 0.2, null, 0.7); }
+};
+function setMuted(m) {
+  SND.muted = m; $('muteBtn').textContent = m ? '🔇' : '🔊';
+  if (SND.master) SND.master.gain.value = m ? 0 : 0.55;
+  try { localStorage.setItem('raft-survival-muted', m ? '1' : '0'); } catch (e) { /* ignore */ }
+}
+
+// ---------- state ----------
+let S;
+const player = { pos: new V3(), vy: 0, yaw: 0, targetYaw: 0, mode: 'ground', moving: false, phase: 0, pitch: 0, act: null, paddleCd: 0, climbCd: 0, bubbleT: 0 };
+const cam = { yaw: 0.7, pitch: 0.38, dist: 12 };
+const camTarget = new V3();
+let flash = 0;
+
+function resetGame() {
+  S = {
+    running: false, paused: false, alive: true, won: false, sleeping: false,
+    day: 1, t: 0.08, health: 100, hunger: 100, thirst: 100, oxygen: 100,
+    logs: 2, raw: 0, cooked: 0, bucketFull: false, slot: 0,
+    fire: { built: false, fuel: 0 }, rescue: null, headUnder: false,
+    warned: {}, stats: { fish: 0, logs: 0, bonks: 0, meals: 0 }
+  };
+  raft.pos.set(0, 0, 0); raft.vel.set(0, 0, 0); raft.y = waveH(0, 0);
+  Object.assign(player, { vy: 0, yaw: 0, targetYaw: 0, mode: 'ground', moving: false, pitch: 0, act: null, paddleCd: 0, climbCd: 0 });
+  player.pos.set(0.4, deckY(), 0.6);
+  avatar.root.visible = true; avatar.root.rotation.set(0, 0, 0);
+  shark.pos.set(15, -0.6, 0); shark.vel.set(0, 0, 0); shark.state = 'circle'; shark.cool = 0;
+  monster.pos.set(0, -50, 0); monster.state = 'hidden'; monster.cool = 0;
+  monster.segs.forEach((s) => s.position.set(0, -50, 0));
+  tentacles.forEach((t) => { t.state = 'idle'; t.root.visible = false; });
+  S.tentT = 8;
+  heli.g.visible = false;
+  cancelFishing();
+  floaters.forEach((f, i) => respawnFloater(f, i < 6));
+  parts.splice(0).forEach((p) => scene.remove(p.m));
+  $('toasts').innerHTML = '';
+  cam.yaw = 0.7; cam.pitch = 0.38; cam.dist = 12;
+  camTarget.set(player.pos.x, player.pos.y + 2, player.pos.z);
+  promptUI.sig = '';
+}
+
+// ---------- UI helpers ----------
+function toast(msg, kind) {
+  const box = $('toasts');
+  while (box.children.length >= 4) box.removeChild(box.firstChild);
+  const d = document.createElement('div'); d.className = 'toast' + (kind ? ' ' + kind : ''); d.textContent = msg;
+  box.appendChild(d);
+  setTimeout(() => d.classList.add('out'), 3400);
+  setTimeout(() => d.remove(), 3800);
+}
+const hotbar = [];
+SLOTS.forEach((s, i) => {
+  const b = document.createElement('button');
+  b.className = 'slot';
+  b.innerHTML = '<span class="num">' + (i + 1) + '</span><span class="icon">' + s.icon + '</span><span class="name">' + s.name + '</span><span class="cnt"></span>';
+  b.addEventListener('click', (e) => { e.stopPropagation(); selectSlot(i); });
+  $('hotbarWrap').appendChild(b); hotbar.push(b);
+});
+function selectSlot(i) {
+  if (!S || !S.running) return;
+  S.slot = S.slot === i ? -1 : i;
+  if (S.slot !== 0) cancelFishing();
+}
+const bars = {};
+for (const k of ['Health', 'Hunger', 'Thirst', 'Oxygen']) {
+  const el = $('st' + k);
+  bars[k] = { el, fill: el.querySelector('.fill'), v: el.querySelector('.v'), last: -1 };
+}
+function setBar(k, val) {
+  const b = bars[k], v = Math.ceil(val);
+  if (v === b.last) return;
+  b.last = v; b.fill.style.width = v + '%'; b.v.textContent = v;
+  b.el.classList.toggle('low', v <= 25);
+}
+
+// ---------- input ----------
+const keys = {};
+addEventListener('keydown', (e) => {
+  if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+  if (e.repeat) return;
+  keys[e.code] = true;
+  if (!S.running) return;
+  if (e.code === 'Escape') { togglePause(); return; }
+  if (e.code === 'KeyM') setMuted(!SND.muted);
+  if (S.paused) return;
+  initAudio();
+  const n = parseInt(e.key, 10);
+  if (n >= 1 && n <= 5) selectSlot(n - 1);
+});
+addEventListener('keyup', (e) => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+document.addEventListener('visibilitychange', () => { if (document.hidden && S.running && !S.paused && S.alive && !S.won) togglePause(true); });
+
+const canvas = $('c');
+const ptr = { down: false, x: 0, y: 0, moved: 0, button: 0 };
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+canvas.addEventListener('pointerdown', (e) => {
+  ptr.down = true; ptr.x = e.clientX; ptr.y = e.clientY; ptr.moved = 0; ptr.button = e.button;
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!ptr.down) return;
+  const dx = e.clientX - ptr.x, dy = e.clientY - ptr.y;
+  ptr.x = e.clientX; ptr.y = e.clientY; ptr.moved += Math.abs(dx) + Math.abs(dy);
+  if (ptr.button === 2 || ptr.moved > 6) {
+    cam.yaw -= dx * 0.006;
+    cam.pitch = clamp(cam.pitch + dy * 0.005, -0.4, 1.35);
+  }
+});
+canvas.addEventListener('pointerup', (e) => {
+  if (ptr.down && ptr.button === 0 && ptr.moved <= 6) useTool();
+  ptr.down = false;
+});
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); cam.dist = clamp(cam.dist * (1 + e.deltaY * 0.001), 4, 24); }, { passive: false });
+
+// ---------- actions ----------
+function act(type, dur) { player.act = { type, t: 0, dur }; }
+function faceCamera() { player.targetYaw = player.yaw = cam.yaw + Math.PI; }
+function currentTool() {
+  const s = SLOTS[S.slot]; if (!s) return null;
+  if (s.id === 'raw' && S.raw <= 0) return null;
+  if (s.id === 'cooked' && S.cooked <= 0) return null;
+  return s.id;
+}
+function useTool() {
+  if (!S.running || S.paused || !S.alive || S.won || S.sleeping || player.mode === 'climb') return;
+  initAudio();
+  const s = SLOTS[S.slot];
+  if (!s) { toast('Pick a tool with keys 1–5 first'); return; }
+  if (s.id !== 'raw' && s.id !== 'cooked') faceCamera();
+  if (s.id === 'rod') rodUse();
+  else if (s.id === 'paddle') paddleUse();
+  else if (s.id === 'bucket') bucketUse();
+  else if (s.id === 'raw') eatRaw();
+  else if (s.id === 'cooked') eatCooked();
+}
+function rodTipWorld() { const v = new V3(); tools.rodTip.getWorldPosition(v); return v; }
+function rodUse() {
+  const F = fishing;
+  if (F.state === 'idle') {
+    if (player.mode === 'swim') { toast("You can't fish while swimming!"); return; }
+    if (player.mode !== 'ground') return;
+    const dir = new V3(Math.sin(player.yaw), 0, Math.cos(player.yaw));
+    const tgt = player.pos.clone().addScaledVector(dir, rand(7, 10.5));
+    if (inFoot(rl(tgt), 0.6)) { toast('Face the open water to cast!'); return; }
+    F.state = 'fly'; F.t = 0; F.from.copy(rodTipWorld()); F.to.copy(tgt);
+    F.bob.visible = true; F.line.visible = true;
+    act('cast', 0.4); sfx.cast();
+  } else if (F.state === 'bite') {
+    const r = Math.random();
+    const kind = r < 0.5 ? ['Sardine', 1] : r < 0.85 ? ['Mackerel', 1] : ['BIG Tuna', 2];
+    S.raw += kind[1]; S.stats.fish += kind[1];
+    toast('🎣 You caught a ' + kind[0] + '!' + (kind[1] > 1 ? ' (+2 fish)' : ''), 'good');
+    if (S.stats.fish === kind[1]) setTimeout(() => toast('🔥 Cook it at the campfire before eating! Raw fish hurts.'), 1200);
+    sfx.catch(); burst(F.bobPos, 10, 0xffffff, 2.5, 4, 0.6);
+    F.state = 'reel'; F.t = 0; F.from.copy(F.bobPos); act('cast', 0.3);
+  } else if (F.state === 'wait' || F.state === 'fly') {
+    F.state = 'reel'; F.t = 0; F.from.copy(F.bobPos); sfx.reel();
+  }
+}
+function cancelFishing() {
+  fishing.state = 'idle';
+  if (fishing.bob) { fishing.bob.visible = false; fishing.line.visible = false; }
+}
+function paddleUse() {
+  if (player.paddleCd > 0) return;
+  player.paddleCd = 0.45;
+  const hp = player.pos.clone(); hp.y += 1.1;
+  if (shark.pos.distanceTo(hp) < 5 && shark.state !== 'flee') {
+    act('bonk', 0.35);
+    shark.state = 'flee'; shark.fleeT = 10; S.stats.bonks++;
+    sfx.bonk(); burst(shark.pos.clone().add(new V3(0, 0.8, 0)), 12, 0xffe14a, 3, 4, 0.5);
+    toast('💥 BONK! The shark swims away!', 'good');
+    return;
+  }
+  if (player.mode === 'swim') {
+    act('bonk', 0.35);
+    if (monster.state === 'hunt' && monster.pos.distanceTo(hp) < 7) toast("It's way too big to bonk! SWIM FOR THE RAFT!", 'warn');
+    else sfx.dip();
+    return;
+  }
+  if (player.mode !== 'ground') return;
+  act('paddle', 0.45);
+  const dir = new V3(Math.sin(player.yaw), 0, Math.cos(player.yaw));
+  raft.vel.addScaledVector(dir, 1.7);
+  const sp = Math.hypot(raft.vel.x, raft.vel.z);
+  if (sp > 6.5) raft.vel.multiplyScalar(6.5 / sp);
+  sfx.dip();
+  const side = new V3(dir.z, 0, -dir.x);
+  burst(raft.pos.clone().addScaledVector(side, HALF + 0.3).setY(raft.y + 0.2), 6, 0xffffff, 1.5, 2.5, 0.5);
+}
+function nearWater() {
+  if (player.mode === 'swim') return true;
+  if (player.mode !== 'ground') return false;
+  const l = rl(player.pos);
+  return Math.abs(l.x) > HALF - 1.3 || Math.abs(l.z) > HALF - 1.3;
+}
+function bucketUse() {
+  if (S.bucketFull) {
+    S.bucketFull = false; S.thirst = Math.min(100, S.thirst + 35);
+    act('drink', 0.6); sfx.drink(); toast('💧 Gulp! +35 thirst');
+    return;
+  }
+  if (!nearWater()) { toast('Walk to the edge of the raft to scoop water'); return; }
+  S.bucketFull = true; act('scoop', 0.5); sfx.dip();
+  const d = new V3(Math.sin(player.yaw), 0, Math.cos(player.yaw));
+  burst(player.pos.clone().addScaledVector(d, 1.2).setY(waveH(player.pos.x, player.pos.z)), 6, 0xbfe6ff, 1.5, 2.5, 0.5);
+  toast('🪣 Bucket filled! Click again to drink.');
+}
+function eatRaw() {
+  if (S.raw <= 0) { toast('No raw fish. Go fishing with the rod (1)!'); return; }
+  S.raw--; S.hunger = Math.min(100, S.hunger + 20); S.stats.meals++;
+  act('eat', 0.6); sfx.eat();
+  toast('🤢 Yuck! Raw fish made you sick (-15 ❤️). Cook it at the campfire!', 'warn');
+  hurt(15, 'raw');
+}
+function eatCooked() {
+  if (S.cooked <= 0) { toast('No cooked fish. Cook raw fish at the campfire!'); return; }
+  S.cooked--; S.hunger = Math.min(100, S.hunger + 38); S.health = Math.min(100, S.health + 10); S.stats.meals++;
+  act('eat', 0.6); sfx.eat(); toast('😋 Delicious! +38 hunger, +10 health', 'good');
+}
+function buildFire() {
+  S.logs -= 3; S.fire.built = true; S.fire.fuel = 90;
+  sfx.fire(); toast('🔥 Campfire built! Cook raw fish here.', 'good');
+}
+function addLog() {
+  const was = S.fire.fuel;
+  S.logs--; S.fire.fuel = Math.min(300, S.fire.fuel + 60);
+  sfx.fire(); toast(was <= 0 ? '🔥 The fire is burning again!' : '🪵 Added a log to the fire');
+}
+function cookFish() {
+  S.raw--; S.cooked++; sfx.sizzle();
+  burst(raftWorld(FIRE_POS).add(new V3(0, 1, 0)), 6, 0xffb347, 1, 3, 0.6);
+  toast('🍗 Cooked fish ready! Select slot 5 and click to eat.', 'good');
+}
+function collectFloater(f) {
+  if (f.kind === 'log') {
+    S.logs++; S.stats.logs++; sfx.pick(); toast('🪵 +1 Log');
+  } else {
+    const loot = [
+      () => { S.logs += 2; return '🪵 +2 Logs'; },
+      () => { S.raw += 2; return '🐟 +2 Raw Fish'; },
+      () => { S.cooked += 1; return '🍗 +1 Cooked Fish'; },
+      () => { S.health = Math.min(100, S.health + 30); return '🩹 Bandages! +30 health'; },
+      () => { S.thirst = Math.min(100, S.thirst + 40); return '🥤 Water bottle! +40 thirst'; }
+    ];
+    sfx.catch(); toast('📦 Barrel: ' + loot[Math.floor(Math.random() * loot.length)](), 'good');
+  }
+  burst(f.pos.clone(), 8, 0xffffff, 2, 3, 0.5);
+  respawnFloater(f, false);
+}
+function hurt(n, why, quiet) {
+  if (!S.alive || S.won) return;
+  S.health -= n; S.lastHurt = why;
+  if (!quiet) { flash = 0.75; sfx.hurt(); }
+  if (S.health <= 0) { S.health = 0; die(why); }
+}
+function die(why) {
+  S.alive = false; cancelFishing(); sfx.die();
+  $('warn').hidden = true;
+  setTimeout(() => showEnd(false, why), 1600);
+}
+function doSleep() {
+  if (S.sleeping) return;
+  S.sleeping = true; cancelFishing();
+  $('fadeText').textContent = '💤 Zzz...';
+  $('fade').style.opacity = 1;
+  setTimeout(() => {
+    S.t = 0.01; S.day++;
+    S.hunger -= 18; S.thirst -= 22;
+    const deficit = Math.min(0, S.hunger) + Math.min(0, S.thirst);
+    S.hunger = Math.max(0, S.hunger); S.thirst = Math.max(0, S.thirst);
+    S.fire.fuel = 0;
+    monster.pos.set(0, -50, 0); monster.state = 'hidden';
+    tentacles.forEach((t) => { t.state = 'idle'; t.root.visible = false; });
+    if (deficit < 0) hurt(-deficit * 0.6, deficit === Math.min(0, S.thirst) ? 'thirst' : 'starve', true);
+    onNewDay();
+    if (S.alive) toast('😴 You slept through the night. You woke up hungry and thirsty.');
+  }, 900);
+  setTimeout(() => { $('fade').style.opacity = 0; S.sleeping = false; }, 1900);
+}
+
+// ---------- time / events ----------
+function clockH(t) { return t < DAY_FRAC ? 6 + t / DAY_FRAC * 14 : 20 + (t - DAY_FRAC) / (1 - DAY_FRAC) * 10; }
+const isNight = () => S.t >= DAY_FRAC;
+function updateTime(dt) {
+  const prev = S.t;
+  S.t += dt / DAY_LEN;
+  if (prev < DAY_FRAC - 0.04 && S.t >= DAY_FRAC - 0.04 && !S.rescue) toast('🌅 The sun is setting. Night is coming...');
+  if (prev < DAY_FRAC && S.t >= DAY_FRAC) onNight();
+  if (S.t >= 1) { S.t -= 1; S.day++; onNewDay(); }
+}
+function onNight() {
+  if (S.rescue) return;
+  sfx.night();
+  toast('🌙 Night ' + S.day + '. Sea monsters are hunting! Stay on the raft or sleep in your bed.', 'warn');
+  const a = rand(0, Math.PI * 2);
+  monster.pos.set(raft.pos.x + Math.cos(a) * 50, -12, raft.pos.z + Math.sin(a) * 50);
+  monster.segs.forEach((s) => s.position.copy(monster.pos));
+  monster.state = 'lurk';
+}
+function onNewDay() {
+  if (S.day >= RESCUE_DAY) { startRescue(); return; }
+  sfx.day();
+  toast('☀️ Day ' + S.day + ' of 4. ' + (RESCUE_DAY - S.day) + ' more ' + (RESCUE_DAY - S.day === 1 ? 'day' : 'days') + ' until rescue!', 'good');
+}
+function startRescue() {
+  if (S.rescue) return;
+  S.rescue = { phase: 'incoming', t: 0 };
+  heli.g.visible = true;
+  heli.g.position.set(raft.pos.x + 120, 40, raft.pos.z - 140);
+  setLadder(0);
+  sfx.day();
+  toast('🚁 You survived 4 days! A rescue helicopter is coming!', 'good');
+}
+
+// ---------- prompts (Roblox-style "hold E") ----------
+const promptUI = { sig: '', cur: null, prog: [0, 0], latch: [false, false], touchHold: -1 };
+function gatherPrompt() {
+  if (!S.alive || S.won || S.sleeping || player.mode === 'climb') return null;
+  const P = player.pos; const cands = [];
+  if (player.mode === 'ground') {
+    const F = S.fire, acts = [];
+    if (!F.built) acts.push({ key: 'E', text: S.logs >= 3 ? 'Build Campfire (3 🪵)' : 'Need 3 🪵 to build (have ' + S.logs + ')', hold: 0.8, ok: S.logs >= 3, run: buildFire });
+    else {
+      if (F.fuel > 0) acts.push({ key: 'E', text: S.raw > 0 ? 'Cook Fish (' + S.raw + ' raw)' : 'Cook Fish (no raw fish)', hold: 1.5, ok: S.raw > 0, run: cookFish });
+      acts.push({ key: F.fuel > 0 ? 'F' : 'E', text: F.fuel > 0 ? 'Add Log (🔥 ' + Math.ceil(F.fuel) + 's left)' : (S.logs > 0 ? 'Relight Fire (1 🪵)' : 'Relight Fire (need 1 🪵)'), hold: 0.5, ok: S.logs > 0, run: addLog });
+    }
+    cands.push({ obj: 'Campfire', pos: raftWorld(FIRE_POS).add(new V3(0, 1.3, 0)), range: 2.6, acts });
+    cands.push({ obj: 'Bed', pos: raftWorld(BED_POS).add(new V3(0, 0.9, 0)), range: 2.0,
+      acts: [isNight() ? { key: 'E', text: 'Sleep until morning', hold: 1, ok: true, run: doSleep } : { key: 'E', text: 'Sleep (only at night)', hold: 1, ok: false }] });
+  }
+  if (player.mode === 'ground' || player.mode === 'swim') {
+    for (const f of floaters) {
+      cands.push({ obj: f.kind === 'log' ? 'Driftwood' : 'Supply Barrel', pos: f.pos.clone().add(new V3(0, 0.9, 0)), range: 3.3,
+        acts: [{ key: 'E', text: f.kind === 'log' ? 'Grab Log' : 'Open Barrel', hold: f.kind === 'log' ? 0 : 0.6, ok: true, run: () => collectFloater(f) }] });
+    }
+  }
+  if (S.rescue && S.rescue.phase === 'hover') {
+    const lb = heli.pos.clone(); lb.y -= 1 + heli.len;
+    cands.push({ obj: 'Rescue Helicopter', pos: lb.add(new V3(0, 1, 0)), range: 3.6, acts: [{ key: 'E', text: 'Climb the Ladder', hold: 0.4, ok: true, run: startClimb }] });
+  }
+  let best = null, bd = 1e9;
+  for (const c of cands) {
+    const d = Math.hypot(c.pos.x - P.x, c.pos.z - P.z) - (c.obj === 'Rescue Helicopter' ? 3 : 0);
+    if (d < c.range && d < bd && Math.abs(c.pos.y - (P.y + 1)) < 3.6) { best = c; bd = d; }
+  }
+  return best;
+}
+function updatePrompt(dt) {
+  const el = $('prompt');
+  const p = gatherPrompt();
+  promptUI.cur = p;
+  if (!p) { if (promptUI.sig) { el.innerHTML = ''; promptUI.sig = ''; } return; }
+  const sig = p.obj + '|' + p.acts.map((a) => a.key + a.text + a.ok).join('|');
+  if (sig !== promptUI.sig) {
+    if (p.obj + p.acts.length !== promptUI.objSig) { promptUI.prog = [0, 0]; promptUI.latch = [false, false]; }
+    promptUI.objSig = p.obj + p.acts.length;
+    promptUI.sig = sig;
+    el.innerHTML = p.acts.map((a, i) => '<div class="pp' + (a.ok ? '' : ' off') + '" data-i="' + i + '"><div class="pkey"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17"/></svg>' + a.key + '</div><div><div class="pobj">' + p.obj + '</div><div class="pact">' + a.text + '</div></div></div>').join('');
+    el.querySelectorAll('.pp').forEach((n) => {
+      const i = +n.dataset.i;
+      n.addEventListener('pointerdown', (e) => { e.stopPropagation(); promptUI.touchHold = i; initAudio(); });
+      n.addEventListener('pointerup', () => { promptUI.touchHold = -1; });
+      n.addEventListener('pointerleave', () => { promptUI.touchHold = -1; });
+    });
+  }
+  const v = p.pos.clone().project(camera);
+  if (v.z > 1) { el.style.display = 'none'; return; }
+  el.style.display = '';
+  el.style.left = ((v.x + 1) / 2 * innerWidth) + 'px';
+  el.style.top = ((1 - v.y) / 2 * innerHeight) + 'px';
+  const circles = el.querySelectorAll('circle');
+  p.acts.forEach((a, i) => {
+    const held = keys['Key' + a.key] || promptUI.touchHold === i;
+    if (held && a.ok && !promptUI.latch[i]) {
+      promptUI.prog[i] += a.hold > 0 ? dt / a.hold : 1;
+      if (promptUI.prog[i] >= 1) { promptUI.prog[i] = 0; promptUI.latch[i] = true; a.run(); initAudio(); }
+    } else if (!held) { promptUI.prog[i] = 0; promptUI.latch[i] = false; }
+    if (circles[i]) circles[i].style.strokeDashoffset = 107 * (1 - promptUI.prog[i]);
+  });
+}
+
+// ---------- simulation ----------
+const tmp = new V3(), tmp2 = new V3();
+function updateRaft(dt) {
+  const bx = raft.pos.x, bz = raft.pos.z;
+  raft.vel.multiplyScalar(Math.exp(-0.45 * dt));
+  raft.pos.x += (raft.vel.x + 0.12) * dt;
+  raft.pos.z += raft.vel.z * dt;
+  const x = raft.pos.x, z = raft.pos.z;
+  raft.y = waveH(x, z) - 0.08;
+  raft.g.position.set(x, raft.y, z);
+  raft.g.rotation.z = Math.atan((waveH(x + 2, z) - waveH(x - 2, z)) / 4) * 0.6;
+  raft.g.rotation.x = -Math.atan((waveH(x, z + 2) - waveH(x, z - 2)) / 4) * 0.6;
+  flagMesh.userData.pivot.rotation.y = Math.sin(wt * 2.2) * 0.25 + 0.3;
+  return { x: raft.pos.x - bx, z: raft.pos.z - bz };
+}
+function climbRaft(l) {
+  const P = player;
+  const lx = clamp(l.x, -(HALF - 0.6), HALF - 0.6), lz = clamp(l.z, -(HALF - 0.6), HALF - 0.6);
+  P.pos.set(raft.pos.x + lx, deckY(), raft.pos.z + lz);
+  P.mode = 'ground'; P.vy = 0;
+  sfx.dip(); burst(P.pos.clone(), 8, 0xffffff, 1.5, 3, 0.5);
+}
+function enterWater() {
+  const P = player;
+  P.mode = 'swim'; P.vy = 0; P.climbCd = 0.8;
+  cancelFishing(); sfx.splash();
+  burst(P.pos.clone().setY(waveH(P.pos.x, P.pos.z)), 16, 0xffffff, 3, 5, 0.8);
+  if (isNight() && !S.rescue) toast('⚠️ Swimming at night is DEADLY! Get back on the raft!', 'warn');
+}
+function updatePlayer(dt, rd) {
+  const P = player;
+  P.paddleCd = Math.max(0, P.paddleCd - dt);
+  P.climbCd = Math.max(0, P.climbCd - dt);
+  if (P.mode === 'climb' || !S.alive) return;
+  const l0 = rl(P.pos);
+  if (P.mode === 'ground' || (P.mode === 'air' && inFoot(l0, 0.3))) { P.pos.x += rd.x; P.pos.z += rd.z; }
+  let f = 0, r = 0;
+  if (!S.sleeping) {
+    if (keys.KeyW || keys.ArrowUp) f += 1;
+    if (keys.KeyS || keys.ArrowDown) f -= 1;
+    if (keys.KeyD) r += 1;
+    if (keys.KeyA) r -= 1;
+  }
+  const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
+  let mx = -sy * f + cy * r, mz = -cy * f - sy * r;
+  const len = Math.hypot(mx, mz);
+  if (len > 1) { mx /= len; mz /= len; }
+  P.moving = len > 0.1;
+  if (P.moving) P.targetYaw = Math.atan2(mx, mz);
+  const surf = waveH(P.pos.x, P.pos.z);
+  const spd = P.mode === 'swim' ? (P.pos.y + 2 < surf ? 3.3 : 3.9) : 6.2;
+  const prevX = P.pos.x, prevZ = P.pos.z, prevY = P.pos.y;
+  P.pos.x += mx * spd * dt; P.pos.z += mz * spd * dt;
+  const up = !S.sleeping && keys.Space, down = !S.sleeping && (keys.ShiftLeft || keys.ShiftRight || keys.KeyC);
+  const l = rl(P.pos);
+  if (P.mode === 'ground') {
+    if (!inFoot(l, 0.2)) { P.mode = 'air'; P.vy = 0; }
+    else { P.pos.y = deckY(); if (up) { P.vy = 8.5; P.mode = 'air'; } }
+  }
+  if (P.mode === 'air') {
+    P.vy -= GRAV * dt; P.pos.y += P.vy * dt;
+    const dy = deckY();
+    if (inFoot(l, 0.2) && P.vy <= 0 && P.pos.y <= dy && P.pos.y > dy - 1.0) { P.pos.y = dy; P.vy = 0; P.mode = 'ground'; }
+    else if (P.pos.y < surf - 1.2) enterWater();
+  } else if (P.mode === 'swim') {
+    const floatY = surf - 1.7;
+    if (up && P.climbCd <= 0 && inFoot(l, 1.3) && P.pos.y > floatY - 1.0) { climbRaft(l); return; }
+    let vy = 0;
+    if (down) vy = -3.4; else if (up) vy = 3.4; else if (P.pos.y < floatY - 0.1) vy = 1.6;
+    P.pos.y += vy * dt;
+    if (!down && P.pos.y > floatY - 0.12) P.pos.y = floatY;
+    P.pos.y = Math.max(P.pos.y, -26);
+    // the raft is solid: you can dive under it but not swim through it
+    const rb = raft.y - 0.5, lb = rl(P.pos);
+    if (inFoot(lb, 0.45) && P.pos.y + 2.35 > rb) {
+      if (inFoot(rl({ x: prevX, z: prevZ }), 0.45) && prevY + 2.35 <= rb + 0.05) P.pos.y = rb - 2.35;
+      else pushOutRaft(P.pos, 0.45);
+    }
+    if (S.headUnder) {
+      P.bubbleT -= dt;
+      if (P.bubbleT <= 0) { P.bubbleT = rand(0.15, 0.4); bubble(tmp.set(P.pos.x, P.pos.y + 2.1, P.pos.z)); }
+    }
+  }
+  P.yaw = lerpAngle(P.yaw, P.targetYaw, 1 - Math.exp(-12 * dt));
+}
+
+function updateFishing(dt) {
+  const F = fishing;
+  if (F.state === 'idle') return;
+  if (S.slot !== 0 || player.mode !== 'ground' || !S.alive) { cancelFishing(); return; }
+  const tip = rodTipWorld();
+  if (Math.hypot(player.pos.x - F.to.x, player.pos.z - F.to.z) > 16) { cancelFishing(); toast('Your line got tangled. Cast again!'); return; }
+  const surf = waveH(F.to.x, F.to.z);
+  let sag = 0.5;
+  if (F.state === 'fly') {
+    F.t += dt / 0.6;
+    const k = Math.min(1, F.t);
+    F.bobPos.lerpVectors(F.from, tmp.set(F.to.x, surf + 0.08, F.to.z), k);
+    F.bobPos.y += Math.sin(k * Math.PI) * 3;
+    sag = 0.1;
+    if (F.t >= 1) { F.state = 'wait'; F.wait = rand(2.5, 7); sfx.dip(); burst(F.bobPos.clone(), 5, 0xffffff, 1, 2, 0.4); }
+  } else if (F.state === 'wait') {
+    F.bobPos.set(F.to.x, surf + 0.08 + Math.sin(wt * 3) * 0.03, F.to.z);
+    F.wait -= dt;
+    if (F.wait <= 0) { F.state = 'bite'; F.win = 1.4; sfx.bite(); burst(F.bobPos.clone(), 8, 0xffffff, 1.5, 3, 0.5); }
+  } else if (F.state === 'bite') {
+    F.bobPos.set(F.to.x + Math.sin(wt * 23) * 0.08, surf - 0.18 + Math.sin(wt * 30) * 0.1, F.to.z);
+    sag = 0.05;
+    F.win -= dt;
+    if (F.win <= 0) { F.state = 'wait'; F.wait = rand(3, 7); toast('The fish got away! 🐟💨 Keep waiting...'); }
+  } else if (F.state === 'reel') {
+    F.t += dt / 0.35;
+    F.bobPos.lerpVectors(F.from, tip, Math.min(1, F.t));
+    sag = 0.05;
+    if (F.t >= 1) { cancelFishing(); return; }
+  }
+  F.bob.position.copy(F.bobPos);
+  const arr = F.line.geometry.attributes.position.array;
+  for (let i = 0; i < 16; i++) {
+    const s = i / 15;
+    tmp2.lerpVectors(tip, F.bobPos, s);
+    arr[i * 3] = tmp2.x; arr[i * 3 + 1] = tmp2.y - Math.sin(s * Math.PI) * sag * tip.distanceTo(F.bobPos) * 0.12; arr[i * 3 + 2] = tmp2.z;
+  }
+  F.line.geometry.attributes.position.needsUpdate = true;
+}
+
+function updateFloaters(dt) {
+  for (const f of floaters) {
+    f.pos.x += (f.vel.x + 0.12) * dt; f.pos.z += f.vel.z * dt;
+    pushOutRaft(f.pos, 0.9);
+    const dx = f.pos.x - raft.pos.x, dz = f.pos.z - raft.pos.z;
+    if (dx * dx + dz * dz > 110 * 110) respawnFloater(f, false);
+    f.pos.y = waveH(f.pos.x, f.pos.z) - 0.08;
+    f.yaw += f.spin * dt;
+    f.g.position.copy(f.pos); f.g.rotation.y = f.yaw;
+    f.g.rotation.x = Math.sin(wt * 1.3 + f.yaw) * 0.08;
+    // swimmers grab logs just by touching them
+    if (S.running && S.alive && player.mode === 'swim' && f.kind === 'log' &&
+        Math.hypot(player.pos.x - f.pos.x, player.pos.z - f.pos.z) < 1.5 && Math.abs(player.pos.y + 1.5 - f.pos.y) < 2) collectFloater(f);
+  }
+}
+
+function updateFire(dt) {
+  const F = S.fire, lit = F.fuel > 0;
+  fireVis.tee.visible = F.built;
+  fireVis.flames.visible = lit;
+  if (lit) {
+    F.fuel -= dt;
+    const fl = 1 + Math.sin(wt * 17) * 0.08 + Math.sin(wt * 29) * 0.06;
+    fireVis.f1.scale.set(fl, 1 + Math.sin(wt * 11) * 0.15, fl);
+    fireVis.f2.scale.setScalar(1 + Math.sin(wt * 19) * 0.12);
+    fireVis.f3.scale.y = 1 + Math.sin(wt * 23 + 1) * 0.2;
+    fireVis.light.intensity = 2.4 + Math.sin(wt * 13) * 0.4;
+    const fp = raftWorld(FIRE_POS);
+    if (Math.random() < dt * 6 && fp.distanceTo(player.pos) < 10) sfx.crackle();
+    if (F.fuel <= 0) { F.fuel = 0; toast('Your campfire burned out. Add a log to relight it.'); }
+  } else fireVis.light.intensity = 0;
+}
+
+const hazardsOff = () => !S.alive || S.won || (S.rescue && S.rescue.phase !== 'incoming' && S.rescue.phase !== 'hover');
+function updateShark(dt) {
+  const sh = shark, P = player;
+  const surf = waveH(sh.pos.x, sh.pos.z);
+  const pIn = P.mode === 'swim' && !hazardsOff();
+  const pc = tmp2.set(P.pos.x, P.pos.y + 1.1, P.pos.z);
+  if (sh.cool > 0) sh.cool -= dt;
+  const target = tmp; let speed;
+  if (sh.state === 'flee' || sh.cool > 0) {
+    const ax = sh.pos.x - P.pos.x, az = sh.pos.z - P.pos.z, al = Math.hypot(ax, az) || 1;
+    target.set(sh.pos.x + ax / al * 10, surf - 0.6, sh.pos.z + az / al * 10);
+    speed = sh.state === 'flee' ? 7 : 4.5;
+    if (sh.state === 'flee') { sh.fleeT -= dt; if (sh.fleeT <= 0) sh.state = 'circle'; }
+  } else if (pIn) {
+    sh.state = 'chase'; target.copy(pc); speed = 5.0;
+  } else {
+    sh.state = 'circle'; sh.ang += dt * 0.2;
+    target.set(raft.pos.x + Math.cos(sh.ang) * 15, surf - 0.6, raft.pos.z + Math.sin(sh.ang) * 15);
+    speed = 3.6;
+  }
+  const dx = target.x - sh.pos.x, dy = target.y - sh.pos.y, dz = target.z - sh.pos.z, dl = Math.hypot(dx, dy, dz);
+  if (dl > 0.01) {
+    const k = 1 - Math.exp(-2.5 * dt);
+    sh.vel.x += (dx / dl * speed - sh.vel.x) * k; sh.vel.y += (dy / dl * speed - sh.vel.y) * k; sh.vel.z += (dz / dl * speed - sh.vel.z) * k;
+  }
+  sh.pos.addScaledVector(sh.vel, dt);
+  sh.pos.y = Math.min(sh.pos.y, waveH(sh.pos.x, sh.pos.z) - 0.55);
+  if (sh.pos.y > raft.y - 2.5) pushOutRaft(sh.pos, 1.2);
+  if (sh.state === 'chase' && sh.cool <= 0 && pIn && sh.pos.distanceTo(pc) < 2.0) {
+    sh.cool = 3.5; sfx.chomp(); hurt(22, 'shark');
+    burst(pc.clone(), 14, 0xc0182a, 2.5, 3, 0.7);
+    if (S.alive) toast('🦈 CHOMP! The shark bit you! Bonk it with the paddle (2) or get out of the water!', 'warn');
+  }
+  const sp = Math.hypot(sh.vel.x, sh.vel.z);
+  if (sp > 0.1) sh.yaw = lerpAngle(sh.yaw, Math.atan2(sh.vel.x, sh.vel.z), 1 - Math.exp(-4 * dt));
+  sh.g.position.copy(sh.pos);
+  sh.g.rotation.y = sh.yaw;
+  sh.g.rotation.x = -clamp(Math.atan2(sh.vel.y, sp + 0.1), -0.6, 0.6);
+  sh.tail.rotation.y = Math.sin(wt * (sh.state === 'circle' ? 5 : 10)) * 0.45;
+}
+
+function updateMonster(dt) {
+  const mo = monster, P = player;
+  const active = isNight() && !S.rescue && S.alive && mo.state !== 'hidden';
+  const pIn = P.mode === 'swim' && !hazardsOff();
+  const target = tmp; let speed = 4;
+  if (mo.cool > 0) mo.cool -= dt;
+  if (!active) {
+    target.set(mo.pos.x, -45, mo.pos.z); speed = 6;
+    if (mo.pos.y < -40) mo.state = 'hidden';
+  } else if (pIn && mo.cool <= 0) {
+    if (mo.state !== 'hunt') { sfx.roar(); }
+    mo.state = 'hunt'; target.set(P.pos.x, P.pos.y + 1, P.pos.z); speed = 7.2;
+  } else {
+    mo.state = 'lurk'; mo.ang += dt * 0.12;
+    target.set(raft.pos.x + Math.cos(mo.ang) * 24, waveH(mo.pos.x, mo.pos.z) - 0.6, raft.pos.z + Math.sin(mo.ang) * 24);
+    if (mo.cool > 0) target.y = -6;
+  }
+  const dx = target.x - mo.pos.x, dy = target.y - mo.pos.y, dz = target.z - mo.pos.z, dl = Math.hypot(dx, dy, dz);
+  if (dl > 0.05) {
+    const k = 1 - Math.exp(-2 * dt);
+    mo.vel.x += (dx / dl * speed - mo.vel.x) * k; mo.vel.y += (dy / dl * speed - mo.vel.y) * k; mo.vel.z += (dz / dl * speed - mo.vel.z) * k;
+  }
+  mo.pos.addScaledVector(mo.vel, dt);
+  if (mo.pos.y > raft.y - 4) pushOutRaft(mo.pos, 3.0);
+  mo.pos.y = Math.min(mo.pos.y, waveH(mo.pos.x, mo.pos.z) - 0.5);
+  if (mo.state === 'hunt' && pIn && mo.pos.distanceTo(tmp2.set(P.pos.x, P.pos.y + 1, P.pos.z)) < 3.4) {
+    mo.cool = 2.5; mo.state = 'lurk'; sfx.roar(); hurt(45, 'monster');
+    burst(tmp2.clone(), 18, 0x5a0d2a, 3, 4, 0.8);
+    if (S.alive) toast('👹 The sea monster bit you! GET OUT OF THE WATER!', 'warn');
+  }
+  const sp = Math.hypot(mo.vel.x, mo.vel.z);
+  if (sp > 0.1) mo.yaw = lerpAngle(mo.yaw, Math.atan2(mo.vel.x, mo.vel.z), 1 - Math.exp(-3 * dt));
+  mo.g.position.copy(mo.pos);
+  mo.g.rotation.y = mo.yaw;
+  mo.g.rotation.x = -clamp(Math.atan2(mo.vel.y, sp + 0.1), -0.7, 0.7);
+  mo.jaw.rotation.x = mo.state === 'hunt' ? 0.35 + Math.sin(wt * 8) * 0.15 : 0.08 + Math.sin(wt * 1.5) * 0.05;
+  mo.glow.intensity = active ? 1.4 : 0;
+  // body segments follow the head like a sea serpent
+  let prev = tmp2.set(mo.pos.x - Math.sin(mo.yaw) * 2.6, mo.pos.y - 0.6, mo.pos.z - Math.cos(mo.yaw) * 2.6);
+  mo.segs.forEach((s, i) => {
+    const ox = s.position.x - prev.x, oy = s.position.y - prev.y, oz = s.position.z - prev.z, ol = Math.hypot(ox, oy, oz);
+    if (ol > 2.3) { s.position.set(prev.x + ox / ol * 2.3, prev.y + oy / ol * 2.3, prev.z + oz / ol * 2.3); }
+    s.position.y += Math.sin(wt * 2 + i * 0.8) * 0.01;
+    s.rotation.y = Math.atan2(prev.x - s.position.x, prev.z - s.position.z);
+    prev = s.position;
+  });
+}
+
+function updateTentacles(dt) {
+  const night = isNight() && !S.rescue && S.alive;
+  S.tentT -= dt;
+  if (night && S.tentT <= 0) {
+    S.tentT = rand(6, 13);
+    const t = tentacles.find((x) => x.state === 'idle');
+    if (t) {
+      let cx, cz;
+      if (player.mode === 'swim') { const a = rand(0, 6.28); cx = player.pos.x + Math.cos(a) * rand(2, 5); cz = player.pos.z + Math.sin(a) * rand(2, 5); }
+      else { const a = rand(0, 6.28), r = rand(8, 15); cx = raft.pos.x + Math.cos(a) * r; cz = raft.pos.z + Math.sin(a) * r; }
+      t.root.position.set(cx, -9, cz); t.root.visible = true; t.state = 'rise'; t.t = 0; t.curl = rand(0.1, 0.3);
+      sfx.whoosh();
+    }
+  }
+  for (const t of tentacles) {
+    if (t.state === 'idle') continue;
+    t.t += dt;
+    const surf = waveH(t.root.position.x, t.root.position.z);
+    if (!night && t.state !== 'sink') { t.state = 'sink'; t.t = 0; }
+    if (t.state === 'rise') { t.root.position.y = lerp(-9, surf - 1.5, smooth(0, 1, t.t / 1.6)); if (t.t > 1.6) { t.state = 'sway'; t.t = 0; burst(t.root.position.clone().setY(surf), 14, 0xffffff, 3, 5, 0.9); } }
+    else if (t.state === 'sway') { t.root.position.y = surf - 1.5; if (t.t > 5) { t.state = 'sink'; t.t = 0; } }
+    else if (t.state === 'sink') { t.root.position.y -= dt * 6; if (t.root.position.y < -10) { t.state = 'idle'; t.root.visible = false; } }
+    t.segs.forEach((s, i) => {
+      s.rotation.z = Math.sin(wt * 1.6 + i * 0.55 + t.ph) * 0.2 + t.curl * (i / 10);
+      s.rotation.x = Math.cos(wt * 1.2 + i * 0.4 + t.ph) * 0.12;
+    });
+    t.hitCd -= dt;
+    if (t.state === 'sway' && player.mode === 'swim' && !hazardsOff() && t.hitCd <= 0 &&
+        Math.hypot(player.pos.x - t.root.position.x, player.pos.z - t.root.position.z) < 2.6) {
+      t.hitCd = 2; hurt(25, 'tentacle'); sfx.whoosh();
+      if (S.alive) toast('🐙 A tentacle grabbed you! Swim away!', 'warn');
+    }
+  }
+}
+
+function startClimb() {
+  const R = S.rescue; if (!R || R.phase !== 'hover') return;
+  R.phase = 'climb'; R.t = 0;
+  player.mode = 'climb'; cancelFishing();
+  R.from = player.pos.clone();
+  toast('🚁 You grabbed the ladder!', 'good');
+}
+function updateRescue(dt) {
+  const R = S.rescue; if (!R) return;
+  heli.rotor.rotation.y += dt * 28; heli.tr.rotation.x += dt * 35;
+  const groundY = player.mode === 'ground' ? deckY() : waveH(heli.pos.x, heli.pos.z);
+  const ax = player.mode === 'ground' ? raft.pos.x : player.pos.x;
+  const az = player.mode === 'ground' ? raft.pos.z : player.pos.z;
+  if (R.phase === 'incoming' || R.phase === 'hover') {
+    const hx = ax, hy = groundY + 11, hz = az;
+    const dx = hx - heli.pos.x, dy = hy - heli.pos.y, dz = hz - heli.pos.z, d = Math.hypot(dx, dy, dz);
+    if (R.phase === 'incoming') {
+      const sp = Math.min(22, d * 1.2);
+      if (d > 0.01) heli.pos.add(tmp.set(dx / d * sp * dt, dy / d * sp * dt, dz / d * sp * dt));
+      if (Math.hypot(dx, dz) > 1) heli.g.rotation.y = lerpAngle(heli.g.rotation.y, Math.atan2(dx, dz), 1 - Math.exp(-2 * dt));
+      heli.g.rotation.x = clamp(d * 0.01, 0, 0.25);
+      if (d < 0.8) { R.phase = 'hover'; toast('🪜 The rope ladder is down! Walk to it and hold E to climb!', 'good'); }
+    } else {
+      heli.pos.x = lerp(heli.pos.x, hx, 1 - Math.exp(-1.5 * dt));
+      heli.pos.z = lerp(heli.pos.z, hz, 1 - Math.exp(-1.5 * dt));
+      heli.pos.y = lerp(heli.pos.y, hy + Math.sin(wt * 1.3) * 0.3, 1 - Math.exp(-2 * dt));
+      heli.g.rotation.x = lerp(heli.g.rotation.x, 0, 1 - Math.exp(-2 * dt));
+      if (Math.random() < dt * 20) burst(tmp.set(heli.pos.x + rand(-4, 4), waveH(heli.pos.x, heli.pos.z), heli.pos.z + rand(-4, 4)), 2, 0xe8f6ff, 4, 1.5, 0.6);
+    }
+    setLadder(R.phase === 'hover' ? Math.min(heli.len + dt * 8, heli.pos.y - 1 - groundY - 0.2) : 0);
+  } else if (R.phase === 'climb') {
+    R.t += dt / 2.4;
+    const k = Math.min(1, R.t);
+    const x = heli.pos.x, z = heli.pos.z + 0.25;
+    player.pos.set(lerp(R.from.x, x, Math.min(1, k * 4)), lerp(R.from.y, heli.pos.y - 3.2, k), lerp(R.from.z, z, Math.min(1, k * 4)));
+    player.yaw = player.targetYaw = heli.g.rotation.y + Math.PI;
+    if (R.t >= 1) { R.phase = 'leave'; R.t = 0; avatar.root.visible = false; sfx.win(); toast('🎉 RESCUED! You survived the ocean!', 'good'); }
+  } else if (R.phase === 'leave') {
+    R.t += dt;
+    setLadder(Math.max(0, heli.len - dt * 6));
+    heli.pos.y += dt * (4 + R.t * 3);
+    heli.pos.x += Math.sin(heli.g.rotation.y) * dt * R.t * 6;
+    heli.pos.z += Math.cos(heli.g.rotation.y) * dt * R.t * 6;
+    heli.g.rotation.x = lerp(heli.g.rotation.x, 0.2, 1 - Math.exp(-dt));
+    if (R.t > 4 && !S.won) { S.won = true; showEnd(true); }
+  }
+}
+
+function updateStats(dt) {
+  if (!S.alive || S.won || S.sleeping || player.mode === 'climb') { S.headUnder = false; return; }
+  const P = player, surf = waveH(P.pos.x, P.pos.z);
+  const underRaft = P.mode === 'swim' && inFoot(rl(P.pos), 0);
+  S.headUnder = P.mode === 'swim' && (P.pos.y + 2.0 < surf || underRaft);
+  S.hunger = Math.max(0, S.hunger - dt * 100 / 330 * (P.mode === 'swim' ? 1.4 : 1));
+  S.thirst = Math.max(0, S.thirst - dt * 100 / 250);
+  if (S.headUnder) {
+    S.oxygen = Math.max(0, S.oxygen - dt * 100 / 16);
+    if (S.oxygen <= 0) { hurt(dt * 12, 'drown', true); flash = Math.max(flash, 0.35); }
+  } else S.oxygen = Math.min(100, S.oxygen + dt * 45);
+  if (S.hunger <= 0) hurt(dt * 1.2, 'starve', true);
+  if (S.thirst <= 0) hurt(dt * 1.6, 'thirst', true);
+  if (S.hunger > 40 && S.thirst > 40 && !S.headUnder) S.health = Math.min(100, S.health + dt * 0.5);
+  const W = S.warned;
+  if (S.hunger < 25 && !W.hunger) { W.hunger = true; toast('🍖 You are getting hungry! Catch and cook some fish.', 'warn'); }
+  if (S.hunger > 40) W.hunger = false;
+  if (S.thirst < 25 && !W.thirst) { W.thirst = true; toast('💧 You are thirsty! Scoop water with the bucket (3).', 'warn'); }
+  if (S.thirst > 40) W.thirst = false;
+  if (S.oxygen < 35 && S.headUnder && !W.air) { W.air = true; toast('🫧 Running out of air! Swim up!', 'warn'); }
+  if (S.oxygen > 80) W.air = false;
+}
+
+// ---------- avatar animation ----------
+function animateAvatar(dt) {
+  const P = player, A = avatar;
+  A.root.position.copy(P.pos);
+  A.root.rotation.y = P.yaw;
+  if (!S.alive) {
+    A.root.rotation.z = lerp(A.root.rotation.z, Math.PI / 2, 1 - Math.exp(-4 * dt));
+    if (P.mode === 'swim') P.pos.y -= dt * 1.5;
+    return;
+  }
+  const sw = P.mode === 'swim';
+  P.phase = (P.phase + dt * (sw ? (P.moving ? 6 : 2.5) : (P.moving ? 9 : 2))) % (Math.PI * 200);
+  P.pitch = lerp(P.pitch, sw ? (P.moving ? 1.15 : 0.15) : 0, 1 - Math.exp(-6 * dt));
+  A.body.rotation.x = P.pitch;
+  if (sw) A.root.position.y += P.pitch * 0.55;
+  let aL = 0, aR = 0, lL = 0, lR = 0, zL = 0, zR = 0;
+  if (P.mode === 'climb') {
+    aL = -2.9 + Math.sin(wt * 8) * 0.3; aR = -2.9 - Math.sin(wt * 8) * 0.3; lL = Math.sin(wt * 8) * 0.5; lR = -lL;
+  } else if (sw) {
+    if (P.moving) { aL = -P.phase; aR = -P.phase + Math.PI; lL = Math.sin(P.phase * 2) * 0.4; lR = -lL; }
+    else { zL = -0.9 - 0.3 * Math.sin(P.phase); zR = -zL; aL = aR = -0.3; lL = Math.sin(P.phase) * 0.3; lR = -lL; }
+  } else if (P.mode === 'air') { aL = aR = -0.4; zL = -0.5; zR = 0.5; lL = 0.3; lR = -0.2; }
+  else if (P.moving) { const s = Math.sin(P.phase) * 0.8; aL = s; aR = -s; lL = -s; lR = s; }
+  const tool = currentTool();
+  if (tool && !sw && P.mode !== 'climb') {
+    aR = tool === 'rod' ? -0.6 : tool === 'paddle' ? -0.5 : tool === 'bucket' ? -0.15 : -0.7; zR = 0;
+    if (tool === 'rod' && fishing.state !== 'idle') aR = -0.9;
+  }
+  if (P.act) {
+    P.act.t += dt;
+    const k = clamp(P.act.t / P.act.dur, 0, 1);
+    switch (P.act.type) {
+      case 'cast': aR = lerp(-2.8, -0.8, smooth(0, 1, k)); break;
+      case 'paddle': aR = lerp(-1.4, 0.7, k); zR = 0; break;
+      case 'bonk': aR = k < 0.3 ? lerp(-0.5, -2.9, k / 0.3) : lerp(-2.9, -0.4, (k - 0.3) / 0.7); zR = 0; break;
+      case 'scoop': aR = -1.2 + Math.sin(k * Math.PI) * 0.8; break;
+      case 'eat': case 'drink': aR = -2.3; zR = 0.45; break;
+    }
+    if (k >= 1) P.act = null;
+  }
+  A.armL.rotation.set(aL, 0, zL); A.armR.rotation.set(aR, 0, zR);
+  A.legL.rotation.x = lL; A.legR.rotation.x = lR;
+  tools.rod.visible = tool === 'rod';
+  tools.paddle.visible = tool === 'paddle';
+  tools.bucket.visible = tool === 'bucket';
+  tools.bucketWater.visible = S.bucketFull;
+  tools.raw.visible = tool === 'raw';
+  tools.cooked.visible = tool === 'cooked';
+}
+
+// ---------- sky, fog, camera ----------
+const SKY = {
+  dayT: new THREE.Color(0x3d8fe0), dayB: new THREE.Color(0xb4e1f7),
+  duskT: new THREE.Color(0x3b4a8c), duskB: new THREE.Color(0xf2a06a),
+  nightT: new THREE.Color(0x03081a), nightB: new THREE.Color(0x0d1a3d)
+};
+const sunDir = new V3(), moonDir = new V3(), horizon = new THREE.Color();
+let dayAmt = 1;
+function updateSky() {
+  const t = S.t;
+  const a = t < DAY_FRAC ? t / DAY_FRAC * Math.PI : Math.PI + (t - DAY_FRAC) / (1 - DAY_FRAC) * Math.PI;
+  sunDir.set(Math.cos(a) * 0.85, Math.sin(a), 0.4).normalize();
+  moonDir.set(-sunDir.x, -sunDir.y, 0.4).normalize();
+  const e = sunDir.y;
+  dayAmt = smooth(-0.08, 0.3, e);
+  const dusk = (1 - smooth(0.05, 0.4, e)) * smooth(-0.25, 0.0, e) * 0.85;
+  skyU.top.value.copy(SKY.nightT).lerp(SKY.dayT, dayAmt).lerp(SKY.duskT, dusk);
+  skyU.bottom.value.copy(SKY.nightB).lerp(SKY.dayB, dayAmt).lerp(SKY.duskB, dusk);
+  horizon.copy(skyU.bottom.value);
+  sun.intensity = 1.05 * dayAmt;
+  sun.color.setRGB(1, lerp(0.75, 0.95, smooth(0, 0.4, e)), lerp(0.55, 0.85, smooth(0, 0.4, e)));
+  hemi.intensity = 0.2 + 0.5 * dayAmt;
+  moon.intensity = 0.35 * (1 - dayAmt);
+  stars.material.opacity = 1 - smooth(-0.25, 0.05, e);
+  water.material.color.setRGB(lerp(0.04, 0.1, dayAmt), lerp(0.18, 0.47, dayAmt), lerp(0.35, 0.7, dayAmt));
+  water.material.specular.setRGB(lerp(0.06, 0.62, dayAmt), lerp(0.08, 0.85, dayAmt), lerp(0.12, 1, dayAmt));
+}
+function updateEnv() {
+  const cp = camera.position;
+  sky.position.copy(cp); stars.position.copy(cp);
+  sunDisc.position.copy(cp).addScaledVector(sunDir, 800); sunDisc.visible = sunDir.y > -0.1;
+  moonDisc.position.copy(cp).addScaledVector(moonDir, 800); moonDisc.visible = moonDir.y > -0.1;
+  const fp = player.pos;
+  sun.position.set(fp.x + sunDir.x * 50, fp.y + Math.max(0.15, sunDir.y) * 50, fp.z + sunDir.z * 50);
+  sun.target.position.copy(fp);
+  moon.position.set(fp.x + moonDir.x * 50, fp.y + Math.max(0.15, moonDir.y) * 50, fp.z + moonDir.z * 50);
+  moon.target.position.copy(fp);
+  const under = cp.y < waveH(cp.x, cp.z);
+  if (under) {
+    scene.fog.color.setRGB(lerp(0.01, 0.04, dayAmt), lerp(0.08, 0.3, dayAmt), lerp(0.15, 0.47, dayAmt));
+    scene.fog.near = 0.5; scene.fog.far = lerp(16, 36, dayAmt);
+    renderer.setClearColor(scene.fog.color);
+  } else {
+    scene.fog.color.copy(horizon);
+    scene.fog.near = lerp(25, 60, dayAmt); scene.fog.far = lerp(150, 270, dayAmt);
+  }
+  sky.visible = !under;
+  $('underwater').style.opacity = under ? 1 : 0;
+  if (SND.lp) SND.lp.frequency.setTargetAtTime(under ? 650 : 20000, SND.ctx.currentTime, 0.05);
+}
+function updateClouds(dt) {
+  const cp = camera.position;
+  for (const c of clouds) {
+    c.position.x += dt * 1.5;
+    if (c.position.x - cp.x > 260) c.position.x -= 520; else if (c.position.x - cp.x < -260) c.position.x += 520;
+    if (c.position.z - cp.z > 260) c.position.z -= 520; else if (c.position.z - cp.z < -260) c.position.z += 520;
+  }
+}
+function updateCamera(dt) {
+  if (keys.ArrowLeft) cam.yaw += dt * 2.2;
+  if (keys.ArrowRight) cam.yaw -= dt * 2.2;
+  const P = player.pos;
+  if (!S.running) { cam.yaw += dt * 0.07; tmp.set(raft.pos.x, raft.y + 1.6, raft.pos.z); }
+  else if (S.rescue && S.rescue.phase === 'leave') tmp.copy(heli.pos);
+  else tmp.set(P.x, P.y + (player.mode === 'swim' ? 1.7 : 2.1), P.z);
+  camTarget.lerp(tmp, 1 - Math.exp(-10 * dt));
+  const cp = Math.cos(cam.pitch);
+  camera.position.set(camTarget.x + Math.sin(cam.yaw) * cp * cam.dist, camTarget.y + Math.sin(cam.pitch) * cam.dist, camTarget.z + Math.cos(cam.yaw) * cp * cam.dist);
+  camera.lookAt(camTarget);
+}
+
+// ---------- HUD ----------
+function fmtClock(t) {
+  const h = clockH(t) % 24, hh = Math.floor(h), mm = Math.floor((h - hh) * 6) * 10;
+  return ((hh % 12) || 12) + ':' + (mm < 10 ? '0' : '') + mm + (hh < 12 ? ' AM' : ' PM');
+}
+function updateHUD() {
+  setBar('Health', S.health); setBar('Hunger', S.hunger); setBar('Thirst', S.thirst); setBar('Oxygen', S.oxygen);
+  bars.Oxygen.el.hidden = !(S.headUnder || S.oxygen < 99.5);
+  const night = isNight();
+  $('dayLabel').textContent = S.rescue ? 'RESCUE!' : (night ? 'NIGHT ' : 'DAY ') + S.day + ' / 4';
+  $('clock').textContent = (night ? '🌙 ' : '☀️ ') + fmtClock(S.t);
+  $('dayProg').style.width = clamp(((S.day - 1) + S.t) / 4, 0, 1) * 100 + '%';
+  const hoursLeft = Math.max(0, Math.ceil((RESCUE_DAY - S.day) * 24 - (clockH(S.t) - 6)));
+  $('rescueLabel').textContent = S.rescue ? (S.rescue.phase === 'incoming' ? '🚁 The helicopter is on its way!' : '🚁 Climb the rope ladder!') : '🚁 Rescue in ' + hoursLeft + 'h';
+  hotbar.forEach((b, i) => {
+    b.classList.toggle('sel', S.slot === i);
+    const id = SLOTS[i].id;
+    const cnt = id === 'raw' ? S.raw : id === 'cooked' ? S.cooked : null;
+    const c = b.querySelector('.cnt');
+    const txt = cnt === null ? (id === 'bucket' && S.bucketFull ? '💧' : '') : 'x' + cnt;
+    if (c.textContent !== txt) c.textContent = txt;
+    b.classList.toggle('empty', cnt === 0);
+    b.classList.toggle('full', id === 'bucket' && S.bucketFull);
+  });
+  $('logsCount').textContent = S.logs;
+  // danger warning
+  let w = '';
+  if (S.alive && player.mode === 'swim') {
+    if (monster.state === 'hunt' && monster.pos.distanceTo(player.pos) < 40) w = '👹 SEA MONSTER! SWIM TO THE RAFT!';
+    else if (shark.state === 'chase' && shark.cool <= 0 && shark.pos.distanceTo(player.pos) < 22) w = '🦈 SHARK!';
+  }
+  const we = $('warn'); if (we.textContent !== w) we.textContent = w; we.hidden = !w;
+  // hint line
+  let h = '', urgent = false;
+  const tool = SLOTS[S.slot] && SLOTS[S.slot].id;
+  if (!S.alive || S.won) h = '';
+  else if (player.mode === 'swim' && inFoot(rl(player.pos), 1.3) && !S.headUnder) h = 'Press Space to climb onto the raft';
+  else if (player.mode === 'swim' && isNight() && !S.rescue) h = '🌙 Monsters hunt at night! Get back on the raft!';
+  else if (tool === 'rod') {
+    if (fishing.state === 'bite') { h = '❗ BITE! CLICK NOW!'; urgent = true; }
+    else if (fishing.state === 'wait') h = 'Waiting for a bite... (click to reel in)';
+    else if (fishing.state === 'idle') h = player.mode === 'swim' ? "Can't fish while swimming" : 'Click to cast your line into the water';
+  } else if (tool === 'paddle') h = player.mode === 'swim' ? 'Click to bonk sharks!' : 'Click to paddle the raft the way you face · bonks nearby sharks too';
+  else if (tool === 'bucket') h = S.bucketFull ? 'Click to drink the water' : (nearWater() ? 'Click to scoop water' : 'Walk to the raft edge to scoop water');
+  else if (tool === 'raw') h = S.raw > 0 ? 'Click to eat raw (it hurts!). Better: cook it at the campfire' : 'No raw fish yet. Go fishing!';
+  else if (tool === 'cooked') h = S.cooked > 0 ? 'Click to eat cooked fish' : 'No cooked fish. Cook raw fish at the campfire';
+  const he = $('hint'); if (he.textContent !== h) he.textContent = h; he.classList.toggle('urgent', urgent);
+  // "!" over the bobber
+  const bang = $('bang');
+  if (fishing.state === 'bite') {
+    const v = fishing.bobPos.clone(); v.y += 0.8; v.project(camera);
+    bang.hidden = v.z > 1; bang.style.left = ((v.x + 1) / 2 * innerWidth) + 'px'; bang.style.top = ((1 - v.y) / 2 * innerHeight) + 'px';
+  } else bang.hidden = true;
+  $('vignette').style.opacity = Math.max(flash, S.alive && S.health < 30 ? 0.25 + Math.sin(wt * 5) * 0.1 : 0);
+}
+function updateAudio() {
+  if (!SND.ctx || !SND.heliVol) return;
+  let v = 0;
+  if (S.rescue && heli.g.visible) v = clamp(1 - heli.pos.distanceTo(camera.position) / 220, 0, 1) * 0.5;
+  SND.heliVol.gain.setTargetAtTime(v, SND.ctx.currentTime, 0.1);
+}
+
+// ---------- screens ----------
+function startGame() {
+  initAudio();
+  $('menu').hidden = true; $('end').hidden = true; $('pause').hidden = true;
+  $('hud').hidden = false;
+  S.running = true;
+  toast('🏝️ Survive 4 days at sea until the rescue helicopter comes!', 'good');
+  setTimeout(() => { if (S.running && S.day === 1) toast('🪵 Grab floating logs (E) to build a campfire on your raft'); }, 3500);
+  setTimeout(() => { if (S.running && S.day === 1) toast('🎣 Click with the rod to fish · 🪣 Use the bucket to drink'); }, 7500);
+}
+function togglePause(force) {
+  if (!S.alive || S.won) return;
+  S.paused = force === true ? true : !S.paused;
+  $('pause').hidden = !S.paused;
+  if (SND.ctx) { if (S.paused) SND.ctx.suspend(); else SND.ctx.resume(); }
+}
+function showEnd(won, why) {
+  $('hud').hidden = true;
+  $('end').hidden = false;
+  $('endTitle').textContent = won ? '🚁 RESCUED!' : '💀 YOU DIED';
+  $('endTitle').style.color = won ? '#ffde3a' : '#ff5a64';
+  $('endSub').textContent = won ? 'You survived 4 days and nights on the open ocean!' : (DEATHS[why] || 'You did not survive.') + ' You made it to ' + (isNight() ? 'night ' : 'day ') + S.day + '.';
+  const st = S.stats;
+  $('endStats').innerHTML = [['🐟', st.fish, 'Fish caught'], ['🪵', st.logs, 'Logs collected'], ['🍽️', st.meals, 'Meals eaten'], ['🦈', st.bonks, 'Sharks bonked']]
+    .map((r) => '<div><b>' + r[0] + ' ' + r[1] + '</b>' + r[2] + '</div>').join('');
+}
+$('playBtn').addEventListener('click', startGame);
+$('resumeBtn').addEventListener('click', () => togglePause());
+$('pauseBtn').addEventListener('click', () => togglePause());
+$('restartBtn').addEventListener('click', () => { $('pause').hidden = true; if (SND.ctx) SND.ctx.resume(); resetGame(); startGame(); });
+$('againBtn').addEventListener('click', () => { resetGame(); startGame(); });
+$('muteBtn').addEventListener('click', () => setMuted(!SND.muted));
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+if (matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches) $('touchNote').hidden = false;
+
+// ---------- main loop ----------
+function step(dt) {
+  if (!S.sleeping && S.alive && !S.won) updateTime(dt);
+  const rd = updateRaft(dt);
+  updatePlayer(dt, rd);
+  updateFishing(dt);
+  updateFloaters(dt);
+  updateFire(dt);
+  updateShark(dt);
+  updateMonster(dt);
+  updateTentacles(dt);
+  updateRescue(dt);
+  updateStats(dt);
+  animateAvatar(dt);
+  updatePrompt(dt);
+  updateHUD();
+  updateAudio();
+  flash = Math.max(0, flash - dt * 1.5);
+}
+resetGame();
+setMuted(SND.muted);
+let last = performance.now();
+function tick(now) {
+  requestAnimationFrame(tick);
+  const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
+  const live = S.running && !S.paused;
+  if (live || !S.running) {
+    wt += dt;
+    if (live) step(dt);
+    else {
+      const rd = updateRaft(dt);
+      player.pos.x += rd.x; player.pos.z += rd.z; player.pos.y = deckY();
+      updateFloaters(dt); updateShark(dt); animateAvatar(dt);
+    }
+    updateSky(); updateClouds(dt); updateParticles(dt);
+    updateWater(camera.position.x, camera.position.z);
+    updateCamera(dt);
+  }
+  updateEnv();
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
