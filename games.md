@@ -7,6 +7,12 @@ permalink: /games/
 Welcome to my games collection! These are games I've created using AI to help me code and bring my ideas to life. I'm always working on improving my games, fixing bugs, and adding exciting new features! I usually release updates on Saturdays, so be sure to check back for new content and improvements!
 
 <div class="game-grid">
+  <a class="game-card" href="https://phong-hacker.github.io/GRAINFALL/">
+    <span class="game-icon">⏳</span>
+    <span class="game-title">Grainfall</span>
+    <span class="game-desc">A falling-sand sandbox with 70 materials! Pour sand, water, lava, gems and more, set things on fire, freeze them solid, melt stone, and watch them all react.</span>
+    <span class="game-play">▶ Play</span>
+  </a>
   <a class="game-card" href="https://phong-hacker.github.io/SQUISHY-UNBOXING/">
     <span class="game-icon">🥟</span>
     <span class="game-title">Squishy Unboxing</span>
