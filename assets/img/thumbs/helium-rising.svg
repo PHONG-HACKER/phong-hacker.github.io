@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" width="320" height="180">
+<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f6be0"/><stop offset="1" stop-color="#9fd4ff"/></linearGradient><radialGradient id="bal" cx=".35" cy=".3" r=".7"><stop offset="0" stop-color="#ff9aa8"/><stop offset="1" stop-color="#e0213f"/></radialGradient></defs>
+<rect width="320" height="180" fill="url(#sky)"/>
+<g fill="#fff" opacity=".9"><g><animateTransform attributeName="transform" type="translate" values="0 -60;0 200" dur="4s" repeatCount="indefinite"/><ellipse cx="60" cy="0" rx="34" ry="11"/><ellipse cx="260" cy="90" rx="40" ry="12"/></g><g><animateTransform attributeName="transform" type="translate" values="0 -160;0 100" dur="4s" repeatCount="indefinite"/><ellipse cx="200" cy="0" rx="30" ry="10"/><ellipse cx="40" cy="120" rx="26" ry="9"/></g></g>
+<g><animateTransform attributeName="transform" type="translate" values="0 -60;0 200" dur="3s" repeatCount="indefinite"/><g transform="translate(250 0)"><polygon points="0,-8 8,4 -8,4" fill="#555"/><rect x="-8" y="4" width="16" height="3" fill="#333"/></g><circle cx="90" cy="40" r="7" fill="#ffd23f" stroke="#b8860b" stroke-width="2"/></g>
+<g><animateTransform attributeName="transform" type="translate" values="-6 0;6 0;-6 0" dur="2s" repeatCount="indefinite"/>
+<path d="M160 118 Q154 132 162 144 Q168 156 160 170" stroke="#fff" stroke-width="1.5" fill="none"/>
+<ellipse cx="160" cy="80" rx="30" ry="36" fill="url(#bal)"/><polygon points="155,116 165,116 160,122" fill="#c0182f"/><ellipse cx="148" cy="66" rx="7" ry="11" fill="#fff" opacity=".5"/></g>
+<text x="300" y="24" font-family="Arial Black,Arial" font-size="13" font-weight="900" fill="#fff" text-anchor="end">↑ 1,250 m</text>
+</svg>

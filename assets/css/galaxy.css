@@ -159,6 +159,16 @@ a:hover { text-shadow: 0 0 8px rgba(240, 166, 255, 0.7); }
   text-shadow: none;
 }
 .game-icon { font-size: 3rem; line-height: 1; }
+.game-thumb {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  border: 1px solid rgba(170, 130, 255, 0.45);
+  box-shadow: 0 0 16px rgba(120, 80, 230, 0.4);
+  margin-bottom: 0.25rem;
+}
 .game-title {
   font-size: 1.35rem;
   font-weight: 800;

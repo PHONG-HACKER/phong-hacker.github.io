@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" width="320" height="180">
+<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#78c8ff"/><stop offset="1" stop-color="#cdeeff"/></linearGradient></defs>
+<rect width="320" height="180" fill="url(#sky)"/>
+<rect y="110" width="320" height="70" fill="#5aa84a"/>
+<ellipse cx="220" cy="140" rx="80" ry="26" fill="#4a2e17"/><ellipse cx="220" cy="146" rx="66" ry="18" fill="#2a1a0c"/>
+<rect x="20" y="96" width="140" height="14" fill="#333a44"/><g stroke="#6b7380" stroke-width="2"><line x1="30" y1="96" x2="30" y2="110"/><line x1="50" y1="96" x2="50" y2="110"/><line x1="70" y1="96" x2="70" y2="110"/><line x1="90" y1="96" x2="90" y2="110"/><line x1="110" y1="96" x2="110" y2="110"/><line x1="130" y1="96" x2="130" y2="110"/><line x1="150" y1="96" x2="150" y2="110"/><animateTransform attributeName="transform" type="translate" values="0 0;20 0" dur=".5s" repeatCount="indefinite"/></g>
+<rect x="20" y="92" width="140" height="4" fill="#ffcf3f"/>
+<g transform="translate(26 50)"><rect width="34" height="30" fill="#8f96a3" stroke="#4a515c" stroke-width="2"/><rect x="10" y="30" width="14" height="10" fill="#4a515c"/><text x="17" y="20" font-family="Arial" font-weight="bold" font-size="11" fill="#fff" text-anchor="middle">$</text></g>
+<g><animateMotion path="M43 88 L150 88 Q175 88 200 140" dur="2s" repeatCount="indefinite"/><polygon points="-6,0 0,-6 7,-2 6,5 -2,6" fill="#58d6ff" stroke="#1a6a8a" stroke-width="1.5"/></g>
+<g><animateMotion path="M43 88 L150 88 Q175 88 220 142" dur="2s" begin="1s" repeatCount="indefinite"/><polygon points="-6,0 0,-6 7,-2 6,5 -2,6" fill="#ffd23f" stroke="#a07a10" stroke-width="1.5"/></g>
+<g transform="translate(270 30)"><g><animateTransform attributeName="transform" type="rotate" values="-30;30;-30" dur="1s" repeatCount="indefinite"/><rect x="-2" y="0" width="4" height="34" fill="#8b5a2b"/><path d="M-16 0 Q0 -10 16 0 L12 4 Q0 -2 -12 4Z" fill="#9aa3ad"/></g></g>
+<text x="230" y="40" font-family="Arial Black,Arial" font-size="18" font-weight="900" fill="#2fbf4a" stroke="#0e5a1e" stroke-width="3" paint-order="stroke" text-anchor="end">+$25<animate attributeName="y" values="50;25" dur="1s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;0" dur="1s" repeatCount="indefinite"/></text>
+</svg>

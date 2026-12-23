@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" width="320" height="180">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd1ec"/><stop offset="1" stop-color="#c9b6ff"/></linearGradient><radialGradient id="dump" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#f2d9b8"/></radialGradient></defs>
+<rect width="320" height="180" fill="url(#bg)"/>
+<g transform="translate(160 140)"><polygon points="-60,-30 60,-30 70,-50 -50,-50" fill="#e8b071"/><rect x="-60" y="-30" width="120" height="50" fill="#d69a5a"/><polygon points="-60,-30 -90,-56 -70,-60 -50,-50" fill="#c4874a"/><polygon points="60,-30 90,-56 70,-60 70,-50" fill="#c4874a"/><rect x="-10" y="-30" width="20" height="50" fill="#e8c88f"/><text x="0" y="0" font-family="Arial Black,Arial" font-size="22" font-weight="900" fill="#fff" text-anchor="middle" opacity=".8">?</text></g>
+<g transform="translate(160 78)"><g><animateTransform attributeName="transform" type="scale" values="1 1;1.15 .8;.95 1.08;1 1" dur="1.2s" repeatCount="indefinite"/>
+<path d="M-40 14 Q-44 -30 0 -32 Q44 -30 40 14 Q0 24 -40 14Z" fill="url(#dump)" stroke="#d4b48c" stroke-width="2"/>
+<path d="M-20 -26 Q-14 -14 -8 -28 M-4 -30 Q0 -16 6 -30 M12 -28 Q18 -14 22 -26" stroke="#d4b48c" stroke-width="2" fill="none"/>
+<circle cx="-12" cy="0" r="3" fill="#333"/><circle cx="12" cy="0" r="3" fill="#333"/><path d="M-5 6 Q0 10 5 6" stroke="#333" stroke-width="2" fill="none"/><ellipse cx="-22" cy="6" rx="5" ry="3" fill="#ff9ec7"/><ellipse cx="22" cy="6" rx="5" ry="3" fill="#ff9ec7"/></g></g>
+<g fill="#fff"><path d="M60 40 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3z"><animate attributeName="opacity" values="0;1;0" dur="1.2s" repeatCount="indefinite"/></path><path d="M260 50 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3z"><animate attributeName="opacity" values="0;1;0" dur="1.2s" begin=".6s" repeatCount="indefinite"/></path><path d="M240 110 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2z" fill="#ffe14a"><animate attributeName="opacity" values="0;1;0" dur="1s" begin=".3s" repeatCount="indefinite"/></path></g>
+<g transform="translate(55 110)"><circle r="18" fill="#7ad7ff"/><circle r="18" fill="#fff" opacity=".25"/><circle cx="-6" cy="-6" r="4" fill="#fff" opacity=".7"/></g>
+<text x="250" y="30" font-family="Arial" font-weight="bold" font-size="16" fill="#8a3fd1" text-anchor="middle">squish!<animate attributeName="opacity" values="0;1;0" dur="1.2s" repeatCount="indefinite"/></text>
+</svg>

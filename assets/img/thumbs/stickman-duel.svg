@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" width="320" height="180">
+<rect width="320" height="180" fill="#fbf6e9"/>
+<g stroke="#e4dcc6" stroke-width="1"><line x1="0" y1="30" x2="320" y2="30"/><line x1="0" y1="60" x2="320" y2="60"/><line x1="0" y1="90" x2="320" y2="90"/><line x1="0" y1="120" x2="320" y2="120"/><line x1="0" y1="150" x2="320" y2="150"/></g>
+<line x1="0" y1="152" x2="320" y2="152" stroke="#333" stroke-width="3"/>
+<g stroke="#2266ee" stroke-width="5" stroke-linecap="round" fill="none"><circle cx="70" cy="70" r="12"/><line x1="70" y1="82" x2="70" y2="118"/><line x1="70" y1="118" x2="56" y2="150"/><line x1="70" y1="118" x2="86" y2="150"/><line x1="70" y1="94" x2="96" y2="88"/><line x1="70" y1="94" x2="50" y2="108"/></g>
+<g stroke="#e63946" stroke-width="5" stroke-linecap="round" fill="none"><animateTransform attributeName="transform" type="translate" values="0 0;6 -4;0 0" dur=".5s" repeatCount="indefinite"/><circle cx="250" cy="70" r="12"/><line x1="250" y1="82" x2="250" y2="118"/><line x1="250" y1="118" x2="236" y2="150"/><line x1="250" y1="118" x2="266" y2="150"/><line x1="250" y1="94" x2="226" y2="84"/><line x1="250" y1="94" x2="228" y2="104"/></g>
+<path d="M222 70 Q210 94 222 118" stroke="#9ad7ff" stroke-width="5" fill="none" opacity=".8"><animate attributeName="opacity" values=".3;.9;.3" dur=".6s" repeatCount="indefinite"/></path>
+<g><animateTransform attributeName="transform" type="translate" values="0 0;110 0" dur="1s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;1;0" keyTimes="0;.9;1" dur="1s" repeatCount="indefinite"/>
+<circle cx="104" cy="88" r="12" fill="#ff7a1a"/><circle cx="106" cy="88" r="7" fill="#ffe14a"/><path d="M92 82 L74 88 L92 94Z" fill="#ff7a1a" opacity=".6"/></g>
+<g font-family="Comic Sans MS,Arial" font-size="12" fill="#999"><text x="300" y="172" text-anchor="end">frame 142 / 300</text></g>
+<text x="160" y="40" font-family="Arial Black,Arial" font-size="22" font-weight="900" fill="#ffcf3f" stroke="#333" stroke-width="3" paint-order="stroke" text-anchor="middle">VS</text>
+</svg>
