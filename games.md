@@ -7,6 +7,12 @@ permalink: /games/
 Welcome to my games collection! These are games I've created using AI to help me code and bring my ideas to life. I'm always working on improving my games, fixing bugs, and adding exciting new features! I usually release updates on Saturdays, so be sure to check back for new content and improvements!
 
 <div class="game-grid">
+  <a class="game-card" href="https://phong-hacker.github.io/PIXEL-PETS/">
+    <span class="game-icon">🥚</span>
+    <span class="game-title">Pixel Pet Hatchery</span>
+    <span class="game-desc">Hatch 100+ pixel pets from 10 eggs and earn money every second, even offline! Level them up to evolve their items, dress them in accessories, and mix mutation potions.</span>
+    <span class="game-play">▶ Play</span>
+  </a>
   <a class="game-card" href="https://phong-hacker.github.io/RAFT-SURVIVAL/">
     <span class="game-icon">🛟</span>
     <span class="game-title">Raft Survival</span>
